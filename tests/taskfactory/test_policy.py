@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import pytest
 
+from forge.contracts import Task
 from forge.runtime.errors import AgentError
 from forge.taskfactory.policy import (
     OUTPUT_LIMIT,
@@ -13,6 +14,7 @@ from forge.taskfactory.policy import (
     Turn,
     action_tools,
     agent_policy,
+    shell_policy,
     target_problem,
 )
 from forge.taskfactory.profile import EnvironmentProfile, ToolInfo
@@ -180,3 +182,13 @@ def test_a_hosted_target_without_its_key_names_the_missing_setting(agent_id, mis
 @pytest.mark.parametrize("agent_id", ["gemini:x", "random", "scripted:/tmp/x.yaml", "ollama:", "qwen3.8:27b"])
 def test_an_unusable_target_is_refused(agent_id):
     assert target_problem(agent_id, env={})
+
+
+def test_a_shell_policy_offers_a_shell_and_submit_and_shows_the_task(monkeypatch):
+    made = {}
+    monkeypatch.setattr("forge.taskfactory.policy.make_agent", lambda agent_id, **kwargs: made.update(kwargs, id=agent_id))
+
+    shell_policy("ollama:m", Task(id="t", objective="fix it"))
+
+    assert (made["id"], made["task"].objective) == ("ollama:m", "fix it")
+    assert [tool.name for tool in made["tool_specs"]] == ["shell", "submit"]

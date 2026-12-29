@@ -32,8 +32,11 @@ GITHUB_TOKEN = Credential(
 FORGE_SCRUB_KEY = Credential(
     ("FORGE_SCRUB_KEY",), "keying PII pseudonyms in internet and human data"
 )
+DAYTONA_API_KEY = Credential(("DAYTONA_API_KEY",), "running repair sandboxes on Daytona")
 
-CREDENTIALS = (ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY, GITHUB_TOKEN, FORGE_SCRUB_KEY)
+CREDENTIALS = (
+    ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY, GITHUB_TOKEN, FORGE_SCRUB_KEY, DAYTONA_API_KEY,
+)
 
 PROVIDER_CREDENTIALS: dict[str, Credential] = {
     "anthropic": ANTHROPIC_API_KEY,

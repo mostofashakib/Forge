@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import logging
 import re
 from urllib.parse import urlsplit, urlunsplit
@@ -35,6 +36,16 @@ def redact_sensitive_text(value: object) -> str:
     text = _URL_RE.sub(redact_url, text)
     text = _BEARER_RE.sub("Bearer [REDACTED]", text)
     return _SENSITIVE_PARAM_RE.sub(lambda match: f"{match.group(1)}=[REDACTED]", text)
+
+
+def log_event(logger: logging.Logger, event: str, **fields: object) -> None:
+    """One structured event as a line of JSON, with credentials removed from every value."""
+
+    safe = {
+        key: value if value is None or isinstance(value, (bool, int, float)) else redact_sensitive_text(value)
+        for key, value in fields.items()
+    }
+    logger.info("%s", json.dumps({"event": event, **safe}))
 
 
 class SensitiveLogFilter(logging.Filter):

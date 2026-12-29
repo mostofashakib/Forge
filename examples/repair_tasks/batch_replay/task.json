@@ -1,0 +1,33 @@
+{
+  "name": "batch_replay",
+  "family": "idempotent-retry",
+  "difficulty": 2,
+  "seed": 7,
+  "objective": "batchledger double-counts payments. When a client loses its connection and sends a batch again, records the ledger already holds are added a second time. Fix the code under src/batchledger so a resent batch follows the rules in README.md. Change only Python files under src/batchledger. The public tests run with: PYTHONPATH=src python -m unittest discover -s tests",
+  "editable": {
+    "paths": [
+      "src/batchledger/"
+    ],
+    "suffixes": [
+      ".py"
+    ]
+  },
+  "feedback_command": [
+    "python",
+    "-m",
+    "unittest",
+    "discover",
+    "-s",
+    "tests"
+  ],
+  "step_budget": 12,
+  "max_attempts": 3,
+  "source": {
+    "repository": "forge/examples/repair_tasks/batch_replay/source",
+    "commit": "bb906c8908e3ed3a8a0c1a69bc5a0e9a3fb5e69e",
+    "license": "MIT",
+    "lock_file": "requirements.lock"
+  },
+  "setup_revision": "seeded-fault-1",
+  "command_timeout_s": 30
+}

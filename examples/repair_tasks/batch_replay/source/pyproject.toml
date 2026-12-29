@@ -1,0 +1,6 @@
+[project]
+name = "batchledger"
+version = "1.0.0"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = []

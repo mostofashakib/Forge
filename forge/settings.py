@@ -37,6 +37,12 @@ def generated_envs_root() -> Path:
     return Path(os.environ.get("FORGE_GENERATED_ENVS_DIR", get_config().storage.generated_envs_dir))
 
 
+def repair_tasks_root() -> Path:
+    """The folder of repair tasks. FORGE_REPAIR_TASKS_DIR replaces the example tasks in this repository."""
+    default = Path(__file__).resolve().parents[1] / "examples" / "repair_tasks"
+    return Path(os.environ.get("FORGE_REPAIR_TASKS_DIR") or default)
+
+
 def database_url() -> str:
     return os.environ.get("FORGE_DB_URL", get_config().storage.database_url)
 

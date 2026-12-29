@@ -12,6 +12,21 @@ from forge.contracts.types import CheckResult, Task
 from forge.contracts.verification import GroupVerificationSpec, VerifierGroup
 from forge.runtime.trust_boundary.adapters.base import BaseVerifierGroupAdapter
 
+# Two names for the same report. Both are read, so a failure under one name
+# is never hidden by the other being absent.
+_SUITE_REPORT_KEYS = ("tests_passed", "pytest_passed")
+
+
+def _suite_outcome(reports: dict[str, Any]) -> tuple[bool, str]:
+    """Whether the reported suite passed. Only a literal True, with no report against it, does."""
+    malformed = sorted(key for key, value in reports.items() if not isinstance(value, bool))
+    if malformed:
+        return False, f"Test report is not true or false: {', '.join(malformed)}"
+    if len(set(reports.values())) > 1:
+        return False, "Test reports conflict: " + ", ".join(f"{k}={v}" for k, v in sorted(reports.items()))
+    passed = all(reports.values())
+    return passed, "All test assertions passed" if passed else "Test suite reported failures"
+
 
 class CodeAdapter(BaseVerifierGroupAdapter):
     """Adapter verifying code generation, shell, and repository changes."""
@@ -43,14 +58,14 @@ class CodeAdapter(BaseVerifierGroupAdapter):
             ))
 
         # 2. Automated Test Suite Execution Check
-        tests_passed = state.get("tests_passed") or state.get("pytest_passed")
-        if tests_passed is not None:
-            passed = bool(tests_passed)
+        reports = {key: state[key] for key in _SUITE_REPORT_KEYS if key in state}
+        if reports:
+            passed, evidence = _suite_outcome(reports)
             checks.append(CheckResult(
                 name="code:test_suite",
                 passed=passed,
                 score=1.0 if passed else 0.0,
-                evidence="All test assertions passed" if passed else "Test suite reported failures",
+                evidence=evidence,
             ))
 
         # 3. File System Invariants (created / modified files)
@@ -112,10 +127,10 @@ class CodeAdapter(BaseVerifierGroupAdapter):
 
         if not checks:
             checks.append(CheckResult(
-                name="code:basic_completion",
-                passed=True,
-                score=1.0,
-                evidence="Code execution succeeded without error",
+                name="code:no_evidence",
+                passed=False,
+                score=0.0,
+                evidence="The state holds nothing this adapter can check",
             ))
 
         return checks

@@ -67,8 +67,9 @@ class InitialTestSuite(BaseModel):
         """Execute test checks strictly inside the grading boundary."""
         results: list[CheckResult] = []
         for test in self.tests:
-            passed = True
-            evidence_parts: list[str] = []
+            # `test_code` is never run here, so a test without assertions checks nothing.
+            passed = bool(test.assertions)
+            evidence_parts: list[str] = [] if passed else ["test declares no assertions"]
             for assertion in test.assertions:
                 key = assertion.get("key")
                 expected = assertion.get("expected")
