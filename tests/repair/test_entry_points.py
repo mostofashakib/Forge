@@ -196,3 +196,17 @@ def test_a_task_edited_after_approval_is_named_when_tasks_are_listed(tmp_path, m
     monkeypatch.setenv("FORGE_REPAIR_TASKS_DIR", str(root))
     answer = TestClient(app).get("/api/repair/tasks")
     assert answer.status_code == 409 and "Approve it again" in answer.json()["detail"]
+
+
+def test_a_task_takes_a_limited_number_of_new_submissions_an_hour(queued, monkeypatch):
+    monkeypatch.setenv("FORGE_REPAIR_SUBMISSIONS_PER_HOUR", "2")
+    client = TestClient(app)
+    codes = [client.post("/api/repair/submissions", json=_body(request_id=f"r{n}")).status_code for n in range(3)]
+    assert codes == [202, 202, 429]
+    assert client.post("/api/repair/submissions", json=_body(request_id="r0")).status_code == 202  # A retry is not new.
+
+
+def test_a_submission_limit_that_is_not_a_number_is_named(queued, monkeypatch):
+    monkeypatch.setenv("FORGE_REPAIR_SUBMISSIONS_PER_HOUR", "lots")
+    with pytest.raises(ValueError, match="FORGE_REPAIR_SUBMISSIONS_PER_HOUR"):
+        TestClient(app).post("/api/repair/submissions", json=_body())

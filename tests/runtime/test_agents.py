@@ -244,3 +244,17 @@ def test_make_agent_ollama_uses_the_openai_compatible_endpoint(monkeypatch):
 def test_make_agent_ollama_without_a_model_is_rejected():
     with pytest.raises(AgentError, match="model"):
         make_agent("ollama:")
+
+
+def test_token_counts_add_up_and_one_missing_count_makes_the_total_unknown():
+    from types import SimpleNamespace
+
+    from forge.runtime.agents.usage import TokenCount
+
+    tokens = TokenCount()
+    tokens.add(SimpleNamespace(a=3, b=4), "a", "b")
+    tokens.add(SimpleNamespace(a=1, b=1), "a", "b")
+    assert tokens.total == 9
+    tokens.add(None, "a", "b")
+    tokens.add(SimpleNamespace(a=1, b=1), "a", "b")
+    assert tokens.total is None

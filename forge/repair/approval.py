@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from forge.contracts.repair import ChangeSet, VerificationReport
 from forge.repair.decision import VERIFIER_VERSION
-from forge.repair.tasks import Approval, QualificationRun, RepairTask, TaskCatalog
+from forge.repair.tasks import Approval, Outcome, QualificationRun, RepairTask, TaskCatalog
 from forge.repair.trees import change_set
 from forge.repair.verifier import RepairVerifier, Submission
 
@@ -33,7 +33,7 @@ def approve(catalog: TaskCatalog, name: str, verifier: RepairVerifier) -> str:
         raise NotQualified(f"{name} needs at least one {missing} solution to show what its checks catch")
     runs, report = _qualify(task, verifier)
     problems = [problem for run in runs for problem in _problems(task, run)]
-    if problems:
+    if problems or report.sandbox is None:
         raise NotQualified(f"{name} does not qualify: {'; '.join(problems)}")
     catalog.save_approval(Approval(
         revision_id=task.revision_id,
@@ -53,9 +53,10 @@ def qualify(task: RepairTask, verifier: RepairVerifier) -> list[QualificationRun
 
 
 def _qualify(task: RepairTask, verifier: RepairVerifier) -> tuple[list[QualificationRun], VerificationReport]:
-    candidates = {UNCHANGED: ("fail", ChangeSet())}
+    candidates: dict[str, tuple[Outcome, ChangeSet]] = {UNCHANGED: ("fail", ChangeSet())}
     for name, overlay in task.solutions.items():
         candidates[name] = (task.plan.solutions[name], change_set(task.baseline, {**task.baseline, **overlay}))
+
     def judge(name: str) -> VerificationReport:
         changes = candidates[name][1]
         return verifier.verify(task, Submission(f"qualify-{name}", "qualification", changes)).report

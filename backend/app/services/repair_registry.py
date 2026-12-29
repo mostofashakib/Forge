@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -10,6 +11,9 @@ from backend.app.models import RepairAttempt, RepairReport
 from forge.contracts.repair import AttemptRecord, VerificationReport
 from forge.repair.dataset import Judged
 from forge.repair.verifier import Verification
+
+
+EXTERNAL_PREFIX = "ext-"
 
 
 class ConflictingRecord(RuntimeError):
@@ -37,6 +41,15 @@ def get_attempt(db: Session, attempt_id: str) -> AttemptRecord | None:
 
 def rollout_exists(db: Session, rollout_id: str) -> bool:
     return db.query(RepairAttempt).filter(RepairAttempt.rollout_id == rollout_id).first() is not None
+
+
+def external_since(db: Session, task_name: str, since: datetime) -> int:
+    """How many outside submissions a task has had, over all of its revisions."""
+    return db.query(RepairAttempt).filter(
+        RepairAttempt.rollout_id.startswith(EXTERNAL_PREFIX, autoescape=True),
+        RepairAttempt.revision_id.startswith(f"{task_name}@", autoescape=True),
+        RepairAttempt.created_at >= since,
+    ).count()
 
 
 def add_report(db: Session, verification: Verification) -> VerificationReport:

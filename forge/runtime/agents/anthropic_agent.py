@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from forge.contracts import Observation, PromptTemplate, Task, ToolSpec
 from forge.credentials import ANTHROPIC_API_KEY, require_credential
 from forge.runtime.agents.prompts import FORGE_AGENT_PROMPT
+from forge.runtime.agents.usage import TokenCount
 from forge.runtime.errors import AgentError
 
 try:
@@ -23,6 +24,7 @@ class AnthropicAgent:
         tool_specs: Sequence[ToolSpec] | None = None,
     ) -> None:
         self._model = model
+        self.tokens = TokenCount()
         self.logger = logger
         self._prompt_template = prompt_template
         self._task = task or Task(id="runtime", objective="advance the workflow")
@@ -55,6 +57,7 @@ class AnthropicAgent:
             tools=tools,
             messages=messages,
         )
+        self.tokens.add(getattr(response, "usage", None), "input_tokens", "output_tokens")
         action = None
         for block in response.content:
             if block.type == "tool_use":

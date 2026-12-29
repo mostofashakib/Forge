@@ -10,6 +10,7 @@ DEFAULT_REDIS_URL = "redis://localhost:6379/0"
 DEFAULT_DATABASE_URL = "sqlite:///./forge.db"
 DEFAULT_GENERATED_ENVS_DIR = "generated_envs"
 DEFAULT_SANDBOX_LIMIT = 10
+DEFAULT_REPAIR_SUBMISSIONS_PER_HOUR = 30
 DEFAULT_SANDBOX_HOST = "127.0.0.1"
 
 
@@ -41,6 +42,14 @@ def repair_tasks_root() -> Path:
     """The folder of repair tasks. FORGE_REPAIR_TASKS_DIR replaces the example tasks in this repository."""
     default = Path(__file__).resolve().parents[1] / "examples" / "repair_tasks"
     return Path(os.environ.get("FORGE_REPAIR_TASKS_DIR") or default)
+
+
+def repair_submissions_per_hour() -> int:
+    """New outside submissions one repair task takes in an hour, from FORGE_REPAIR_SUBMISSIONS_PER_HOUR."""
+    raw = os.environ.get("FORGE_REPAIR_SUBMISSIONS_PER_HOUR", "").strip() or str(DEFAULT_REPAIR_SUBMISSIONS_PER_HOUR)
+    if not raw.isdecimal():
+        raise ValueError(f"FORGE_REPAIR_SUBMISSIONS_PER_HOUR must be a whole number, got {raw!r}")
+    return int(raw)
 
 
 def database_url() -> str:

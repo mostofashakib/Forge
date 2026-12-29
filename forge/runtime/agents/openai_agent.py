@@ -5,6 +5,7 @@ from forge.contracts.prompting import PromptTemplate
 from forge.contracts.types import Observation, Task, ToolSpec
 from forge.credentials import OPENAI_API_KEY, require_credential
 from forge.runtime.agents.prompts import FORGE_AGENT_PROMPT
+from forge.runtime.agents.usage import TokenCount
 from forge.runtime.errors import AgentError
 
 try:
@@ -28,6 +29,7 @@ class OpenAIAgent:
         tool_specs: Sequence[ToolSpec] | None = None,
     ) -> None:
         self._model = model
+        self.tokens = TokenCount()
         self.logger = logger
         self._prompt_template = prompt_template
         self._task = task or Task(id="runtime", objective="advance the workflow")
@@ -51,6 +53,7 @@ class OpenAIAgent:
             tools=tools,
             messages=messages,
         )
+        self.tokens.add(getattr(response, "usage", None), "prompt_tokens", "completion_tokens")
         choice = response.choices[0]
         action = None
         if choice.message.tool_calls:

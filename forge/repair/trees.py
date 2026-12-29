@@ -14,7 +14,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-from forge.contracts.repair import ChangeSet, FileChange
+from forge.contracts.repair import ChangeKind, ChangeSet, FileChange
 from forge.runtime.canonical import canonical_hash
 
 
@@ -57,7 +57,7 @@ def change_set(baseline: Tree, tree: Tree) -> ChangeSet:
         if path not in tree:
             changes.append(FileChange(path=path, kind="deleted"))
         elif baseline.get(path) != tree[path]:
-            kind = "modified" if path in baseline else "added"
+            kind: ChangeKind = "modified" if path in baseline else "added"
             changes.append(FileChange.of(path, kind, tree[path].content, tree[path].executable))
     return ChangeSet(changes=tuple(changes))
 

@@ -7,7 +7,7 @@ import pytest
 from pydantic import ValidationError
 
 from forge.contracts.dataset_rows import FailureEpisode, RolloutRow, SftStep
-from forge.contracts.repair import Violation
+from forge.contracts.repair import ChangeSet, Violation
 from forge.repair.dataset import Curation, Judged, admit, dataset_rows
 from tests.repair.records import REVISION, REVISION_DIGEST, attempt, facts, report
 
@@ -143,3 +143,15 @@ def test_the_reward_is_the_reports_and_is_not_worked_out_again():
 def test_a_report_that_contradicts_itself_cannot_exist(fields):
     with pytest.raises(ValidationError):
         report(OF, **fields)
+
+
+def test_a_success_after_an_attempt_that_changed_nothing_is_not_a_recovery():
+    idle, fixed = attempt(1, changes=ChangeSet()), attempt(2, parent="roll-1-a1")
+    judged = [Judged(idle, report(idle, "failed")), Judged(fixed, report(fixed))]
+    assert [(a.label, a.reason) for a in admit(judged, TRAIN)] == [("negative", ""), ("excluded", "nothing_to_recover")]
+
+
+def test_one_real_mistake_in_the_chain_is_enough_for_a_recovery():
+    idle, wrong, fixed = attempt(1, changes=ChangeSet()), attempt(2, parent="roll-1-a1"), attempt(3, parent="roll-1-a2")
+    judged = [Judged(idle, report(idle, "failed")), Judged(wrong, report(wrong, "failed")), Judged(fixed, report(fixed))]
+    assert [a.label for a in admit(judged, TRAIN)] == ["negative", "negative", "recovery"]

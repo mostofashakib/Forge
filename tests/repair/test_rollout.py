@@ -142,3 +142,9 @@ def test_cancelling_a_rollout_records_the_attempt_and_destroys_its_sandbox(provi
         rollout(provider, *DIRECT, record=seen.append, cancelled=lambda: bool(provider.machines))
     assert (seen[0].termination, seen[0].changes) == ("cancelled", None)
     assert provider.machines == {}
+
+
+def test_each_attempt_records_only_the_tokens_it_used(provider):
+    counts = iter([0, 120, 120, 200])
+    failed, recovered = rollout(provider, *RECOVERY, tokens_used=lambda: next(counts))
+    assert (failed.use.tokens, recovered.use.tokens) == (120, 80)

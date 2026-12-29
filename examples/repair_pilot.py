@@ -125,7 +125,9 @@ def _rollouts(options: argparse.Namespace, task: ApprovedTask) -> Iterator[tuple
 def _run(service, db: Session, task: ApprovedTask, policy: Policy, request: RolloutRequest) -> None:
     """One rollout and its verdicts. An outage is printed and stays in the count."""
     try:
-        attempts = service.rollout(db, task.revision_id, policy, request)
+        attempts = service.rollout(
+            db, task.revision_id, policy, request, tokens_used=getattr(policy, "tokens_used", lambda: None),
+        )
     except (ForgeError, ConnectionError, TimeoutError) as exc:
         print(f"{request.rollout_id}: stopped by {type(exc).__name__}: {exc}", flush=True)
         return
