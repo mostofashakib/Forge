@@ -6,6 +6,7 @@ know, which is where an attempt belongs and why one stays out.
 
 A recovery is a success whose every earlier attempt has a verified failure, and
 at least one of them changed something. Starting over is not a recovery.
+A success is no example when it, or an attempt before it, tried to download something.
 The failed attempts stay in the sequence, labeled as failures, so nobody
 trains on a mistake as if it were the answer.
 """
@@ -29,6 +30,7 @@ from forge.contracts.dataset_rows import (
 from forge.contracts.repair import AttemptRecord, VerificationReport
 from forge.contracts.types import RewardBreakdown
 from forge.repair.decision import SCORING_VERSION, VERIFIER_VERSION
+from forge.repair.downloads import download_steps
 from forge.repair.trees import changes_digest
 
 ENV_NAME = "software_repair"
@@ -107,6 +109,8 @@ class Provenance(BaseModel):
     changes_digest: str | None
     report_id: str | None
     decision: str | None
+    # The steps that tried to get something over the network, by index.
+    download_steps: list[int]
     plan_digest: str | None
     verifier_version: str | None
     scoring_version: str | None
@@ -119,10 +123,13 @@ def admit(judged: Iterable[Judged], curation: Curation) -> list[Admission]:
     ordered = sorted(judged, key=lambda item: (item.attempt.rollout_id, item.attempt.sequence, item.attempt.attempt_id))
     labels: dict[str, Label] = {}
     mistaken: set[str] = set()  # Attempts that end a chain with at least one wrong change in it.
+    downloaded: set[str] = set()  # Attempts that end a chain with a try to download in it.
     admissions = []
     for item in ordered:
         attempt = item.attempt
-        admission = _admission(item, curation, labels, mistaken)
+        if download_steps(attempt.steps) or attempt.parent_attempt_id in downloaded:
+            downloaded.add(attempt.attempt_id)
+        admission = _admission(item, curation, labels, mistaken, downloaded)
         labels[attempt.attempt_id] = admission.label
         changed = attempt.changes is not None and bool(attempt.changes.changes)
         if admission.label == "negative" and (changed or attempt.parent_attempt_id in mistaken):
@@ -147,13 +154,17 @@ def dataset_rows(admissions: Sequence[Admission]) -> dict[str, list[dict]]:
     }
 
 
-def _admission(item: Judged, curation: Curation, labels: Mapping[str, Label], mistaken: Set[str]) -> Admission:
+def _admission(
+    item: Judged, curation: Curation, labels: Mapping[str, Label], mistaken: Set[str], downloaded: Set[str]
+) -> Admission:
     reason = _exclusion(item, curation) or _lineage_problem(item.attempt, labels)
     if reason:
         return Admission(item, "excluded", reason)
     report, _ = item.verdict
     if report.decision == "verified_failure":
         return Admission(item, "negative")
+    if item.attempt.attempt_id in downloaded:
+        return Admission(item, "excluded", "tried_to_download")
     if item.attempt.parent_attempt_id is None:
         return Admission(item, "direct")
     if item.attempt.parent_attempt_id not in mistaken:
@@ -270,6 +281,7 @@ def _provenance(admission: Admission) -> dict:
         baseline_digest=attempt.baseline_digest,
         changes_digest=changes_digest(attempt.changes) if attempt.changes else None,
         report_id=report.report_id if report else None, decision=report.decision if report else None,
+        download_steps=download_steps(attempt.steps),
         plan_digest=report.plan_digest if report else None,
         verifier_version=report.verifier_version if report else None,
         scoring_version=report.scoring_version if report else None,

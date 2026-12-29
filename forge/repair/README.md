@@ -69,6 +69,7 @@ Sandbox A holds the agent. Sandbox B holds the candidate code and each check's i
 | When one check passes | `checks.py` | `test_checks_and_decision.py` |
 | The verdict and the reward | `decision.py`, and raise its version | `test_checks_and_decision.py` |
 | Which attempts become training rows | `dataset.py` | `test_dataset.py` |
+| What counts as a try to download | `downloads.py` | `test_downloads.py` |
 | How many outside submissions a task takes | `submit` in `repair_service.py`, `FORGE_REPAIR_SUBMISSIONS_PER_HOUR` | `test_entry_points.py` |
 | Limits, network, and cleanup | `forge/contracts/sandbox.py`, `forge/sandbox/lifecycle.py` | `tests/sandbox/provider_contract.py` |
 | One provider's SDK calls | That provider's file in `forge/sandbox/` | The same contract suite |
@@ -128,6 +129,8 @@ This is a real report on the plausible fix, as a submitter sees it. The public t
 | `dataset_manifest.json` | Counts, content digests, time, and cost | Written last |
 
 A recovery needs a mistake to recover from. If every earlier failed attempt changed nothing, the rollout is excluded with the reason `nothing_to_recover`.
+
+An accepted attempt is excluded with the reason `tried_to_download` when it, or an attempt before it, ran a command to fetch something over the network. That covers any package, not only the one under repair. The verdict stays the same. A failed attempt stays a negative. `download_steps` in `provenance.jsonl` lists the steps for every attempt. The check reads the commands, so it misses a script the agent wrote to a file and then ran.
 
 Later attempts stay out of the GRPO file because they start from different code than the first attempt. Mask the failed turns when you train on recovery sequences: only the `recovered` turn is a demonstration.
 
@@ -274,7 +277,7 @@ One more rollout on each of the six, with the hour-long lease, 2026-12-29:
 - `query_flatten` has no verdict from any of its three rollouts. An hour is too short for this model on this machine.
 - One rollout per task is too few to rank the tasks by difficulty.
 
-The model tried to download the published library with `pip download` in 6 of these 18 rollouts. Every try failed, because the sandbox has no network. Nothing flags such a step. `sorted_set_update` was accepted after one, so the step is in the exported `sft_pairs.jsonl`. Do not train on this data until the export handles it.
+The model tried to download the published library with `pip download` in 6 of these 18 rollouts. Every try failed, because the sandbox has no network. The export now keeps accepted attempts like these out. In the 2026-12-29 run that removes `sorted_set_update` and `cache_replace`, which leaves two direct fixes and one negative to train on.
 
 ## A larger experiment, proposed and not run
 
