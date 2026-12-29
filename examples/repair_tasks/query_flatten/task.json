@@ -1,0 +1,33 @@
+{
+  "name": "query_flatten",
+  "family": "operator-precedence",
+  "difficulty": 4,
+  "seed": 16,
+  "objective": "jmespath gives wrong results for some expressions that use the flatten operator, []. In JMESPath, [] ends any projection to its left: it takes the whole projected list, merges the lists directly inside it, one level only, and starts a new projection over the result. Whatever follows [] applies to each item of that new projection. Make every expression with [] follow that rule. Everything else must keep working as it does now. Change only Python files under jmespath. The reported case is in tests/test_reported.py, and it is one example of the problem. Run it with: PYTHONPATH=. python -m unittest discover -s tests",
+  "editable": {
+    "paths": [
+      "jmespath/"
+    ],
+    "suffixes": [
+      ".py"
+    ]
+  },
+  "feedback_command": [
+    "python",
+    "-m",
+    "unittest",
+    "discover",
+    "-s",
+    "tests"
+  ],
+  "step_budget": 20,
+  "max_attempts": 3,
+  "source": {
+    "repository": "https://github.com/jmespath/jmespath.py",
+    "commit": "2812594e69d43098ef60f81f4efc404c071b0418",
+    "license": "MIT",
+    "lock_file": "requirements.lock"
+  },
+  "setup_revision": "seeded-fault-1",
+  "command_timeout_s": 30
+}

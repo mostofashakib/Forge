@@ -1,0 +1,328 @@
+{
+  "split": "eval",
+  "image": "python:3.12-slim@sha256:f77ac9e44ae96ef2c90b8053ea08c31f8be030f824196b0ae4db6d462c84e51f",
+  "resources": {
+    "cpus": 1.0,
+    "memory_mb": 1024,
+    "disk_mb": 3072,
+    "pids": 64,
+    "lifetime_s": 600,
+    "output_bytes": 65536
+  },
+  "limits": {
+    "max_files": 40,
+    "max_file_bytes": 131072,
+    "max_total_bytes": 524288
+  },
+  "step_timeout_s": 10,
+  "env": {
+    "PYTHONPATH": "/workspace"
+  },
+  "solutions": {
+    "reference": "pass",
+    "just_below_star": "fail",
+    "raise_the_stop": "fail",
+    "alternative": "pass",
+    "below_comparisons": "fail"
+  },
+  "checks": [
+    {
+      "id": "t1",
+      "kind": "target",
+      "description": "flatten right after a wildcard",
+      "steps": [
+        {
+          "argv": [
+            "python",
+            "-c",
+            "import json, jmespath\ndef ask(data, *expressions):\n    print(json.dumps([jmespath.search(e, data) for e in expressions]))\n\nask({\"a\": [[1, 2], [3, [4]]]}, \"a[*][]\", \"a[][]\", \"a[*][*][]\")\n"
+          ],
+          "stdout_json": [
+            [
+              1,
+              2,
+              3,
+              [
+                4
+              ]
+            ],
+            [
+              1,
+              2,
+              3,
+              4
+            ],
+            [
+              1,
+              2,
+              3,
+              [
+                4
+              ]
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t2",
+      "kind": "target",
+      "description": "two projections, then a flatten",
+      "steps": [
+        {
+          "argv": [
+            "python",
+            "-c",
+            "import json, jmespath\ndef ask(data, *expressions):\n    print(json.dumps([jmespath.search(e, data) for e in expressions]))\n\nask({\"a\": [{\"b\": [{\"c\": [1, 2]}, {\"c\": [3]}]}, {\"b\": [{\"c\": [4]}]}]}, \"a[*].b[*].c[]\", \"a[].b[].c[]\", \"a[*].b[].c\")\n"
+          ],
+          "stdout_json": [
+            [
+              [
+                1,
+                2
+              ],
+              [
+                3
+              ],
+              [
+                4
+              ]
+            ],
+            [
+              1,
+              2,
+              3,
+              4
+            ],
+            [
+              [
+                1,
+                2
+              ],
+              [
+                3
+              ],
+              [
+                4
+              ]
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t3",
+      "kind": "target",
+      "description": "after an object wildcard and after a slice",
+      "steps": [
+        {
+          "argv": [
+            "python",
+            "-c",
+            "import json, jmespath\ndef ask(data, *expressions):\n    print(json.dumps([jmespath.search(e, data) for e in expressions]))\n\nask({\"o\": {\"x\": {\"v\": [1]}, \"y\": {\"v\": [2, 3]}}, \"s\": [[1], [2], [3]]}, \"o.*.v[]\", \"s[1:][]\", \"s[:2][]\")\n"
+          ],
+          "stdout_json": [
+            [
+              1,
+              2,
+              3
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              1,
+              2
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t4",
+      "kind": "target",
+      "description": "a filter after a flatten applies to each item",
+      "steps": [
+        {
+          "argv": [
+            "python",
+            "-c",
+            "import json, jmespath\ndef ask(data, *expressions):\n    print(json.dumps([jmespath.search(e, data) for e in expressions]))\n\nask({\"a\": [{\"b\": [{\"n\": 1}, {\"n\": 5}]}, {\"b\": [{\"n\": 7}]}]}, \"a[].b[?n > `2`].n\", \"a[].b[] | [?n > `2`].n\", \"a[?b].b[].n\")\n"
+          ],
+          "stdout_json": [
+            [
+              [
+                5
+              ],
+              [
+                7
+              ]
+            ],
+            [
+              5,
+              7
+            ],
+            [
+              1,
+              5,
+              7
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t5",
+      "kind": "target",
+      "description": "flatten after a filtered projection's field",
+      "steps": [
+        {
+          "argv": [
+            "python",
+            "-c",
+            "import json, jmespath\ndef ask(data, *expressions):\n    print(json.dumps([jmespath.search(e, data) for e in expressions]))\n\nask({\"a\": [{\"k\": 1, \"t\": [\"x\"]}, {\"k\": 2, \"t\": [\"y\", \"z\"]}, {\"k\": 1, \"t\": [\"w\"]}]}, \"a[?k == `1`].t[]\", \"a[?k == `1`].t[] | [0]\", \"length(a[*].t[])\")\n"
+          ],
+          "stdout_json": [
+            [
+              "x",
+              "w"
+            ],
+            "x",
+            4
+          ]
+        }
+      ]
+    },
+    {
+      "id": "r1",
+      "kind": "regression",
+      "description": "a flatten on one side of a comparison",
+      "steps": [
+        {
+          "argv": [
+            "python",
+            "-c",
+            "import json, jmespath\ndef ask(data, *expressions):\n    print(json.dumps([jmespath.search(e, data) for e in expressions]))\n\nask({\"a\": [[1], [2]], \"b\": [1, 2]}, \"b == a[]\", \"a[] == b\", \"b && a[]\")\n"
+          ],
+          "stdout_json": [
+            true,
+            true,
+            [
+              1,
+              2
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "r2",
+      "kind": "regression",
+      "description": "projections without a flatten",
+      "steps": [
+        {
+          "argv": [
+            "python",
+            "-c",
+            "import json, jmespath\ndef ask(data, *expressions):\n    print(json.dumps([jmespath.search(e, data) for e in expressions]))\n\nask({\"a\": [{\"b\": [[1, 2], [3]]}, {\"b\": [[4]]}]}, \"a[*].b[0]\", \"a[*].b[*][0]\", \"a[*].b | [0]\", \"a[0].b[*] | [1]\")\n"
+          ],
+          "stdout_json": [
+            [
+              [
+                1,
+                2
+              ],
+              [
+                4
+              ]
+            ],
+            [
+              [
+                1,
+                3
+              ],
+              [
+                4
+              ]
+            ],
+            [
+              [
+                1,
+                2
+              ],
+              [
+                3
+              ]
+            ],
+            [
+              3
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "r3",
+      "kind": "regression",
+      "description": "filters and wildcards after a wildcard",
+      "steps": [
+        {
+          "argv": [
+            "python",
+            "-c",
+            "import json, jmespath\ndef ask(data, *expressions):\n    print(json.dumps([jmespath.search(e, data) for e in expressions]))\n\nask({\"a\": [[{\"n\": 1}, {\"n\": 2}], [{\"n\": 3}]]}, \"a[*][?n > `1`].n\", \"a[*][*].n\", \"a[0][?n == `1`]\")\n"
+          ],
+          "stdout_json": [
+            [
+              [
+                2
+              ],
+              [
+                3
+              ]
+            ],
+            [
+              [
+                1,
+                2
+              ],
+              [
+                3
+              ]
+            ],
+            [
+              {
+                "n": 1
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "r4",
+      "kind": "regression",
+      "description": "a plain flatten and a value that is no list",
+      "steps": [
+        {
+          "argv": [
+            "python",
+            "-c",
+            "import json, jmespath\ndef ask(data, *expressions):\n    print(json.dumps([jmespath.search(e, data) for e in expressions]))\n\nask({\"a\": [1, [2, [3]]], \"s\": \"x\"}, \"a[]\", \"s[]\")\n"
+          ],
+          "stdout_json": [
+            [
+              1,
+              2,
+              [
+                3
+              ]
+            ],
+            null
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,220 @@
+{
+  "split": "train",
+  "image": "python:3.12-slim@sha256:f77ac9e44ae96ef2c90b8053ea08c31f8be030f824196b0ae4db6d462c84e51f",
+  "resources": {
+    "cpus": 1.0,
+    "memory_mb": 1024,
+    "disk_mb": 3072,
+    "pids": 64,
+    "lifetime_s": 600,
+    "output_bytes": 65536
+  },
+  "limits": {
+    "max_files": 40,
+    "max_file_bytes": 131072,
+    "max_total_bytes": 524288
+  },
+  "step_timeout_s": 10,
+  "env": {
+    "PYTHONPATH": "/workspace/src"
+  },
+  "solutions": {
+    "reference": "pass",
+    "alternative": "pass",
+    "plain_list_only": "fail",
+    "reset_on_del_and_pop": "fail",
+    "leaf_only": "fail"
+  },
+  "checks": [
+    {
+      "id": "t1",
+      "kind": "target",
+      "description": "remove and discard on a plain list",
+      "steps": [
+        {
+          "argv": [
+            "python",
+            "-c",
+            "import json\nfrom sortedcontainers import *\n\ns = SortedList(range(0, 8000, 2))\ns[2500]\ns.remove(20); s.discard(2100); s.discard(2101)\nprint(json.dumps([s[1000], s[1500], s[2500], s[3500], len(s)]))\n"
+          ],
+          "stdout_json": [
+            2002,
+            3004,
+            5004,
+            7004,
+            3998
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t2",
+      "kind": "target",
+      "description": "index and bisect count positions the same way",
+      "steps": [
+        {
+          "argv": [
+            "python",
+            "-c",
+            "import json\nfrom sortedcontainers import *\n\ns = SortedList(range(5000))\ns.index(3000)\nfor value in (5, 1500, 1501, 2600):\n    s.remove(value)\nprint(json.dumps([s.index(3000), s.index(1499), s.bisect_left(4500), s.bisect_right(2599), s.count(2600)]))\n"
+          ],
+          "stdout_json": [
+            2996,
+            1498,
+            4496,
+            2597,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t3",
+      "kind": "target",
+      "description": "a list with a key function",
+      "steps": [
+        {
+          "argv": [
+            "python",
+            "-c",
+            "import json\nfrom sortedcontainers import *\n\ns = SortedKeyList(range(4000), key=lambda n: -n)\ns[2000]\ns.remove(3990); del s[1200]; s.pop(5)\nprint(json.dumps([s[1100], s[1500], s[2500], s.index(700)]))\n"
+          ],
+          "stdout_json": [
+            2897,
+            2496,
+            1496,
+            3296
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t4",
+      "kind": "target",
+      "description": "a dict looked up by position",
+      "steps": [
+        {
+          "argv": [
+            "python",
+            "-c",
+            "import json\nfrom sortedcontainers import *\n\nd = SortedDict((n, str(n)) for n in range(3500))\nd.peekitem(1700)\ndel d[3]; d.pop(1200); d.popitem(0)\nprint(json.dumps([d.peekitem(1700), d.keys()[2500], d.index(3000), len(d)]))\n"
+          ],
+          "stdout_json": [
+            [
+              1703,
+              "1703"
+            ],
+            2503,
+            2997,
+            3497
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t5",
+      "kind": "target",
+      "description": "a set with a key function",
+      "steps": [
+        {
+          "argv": [
+            "python",
+            "-c",
+            "import json\nfrom sortedcontainers import *\n\ns = SortedSet(range(3000), key=lambda n: (n % 2, n))\ns[1400]\ns.discard(0); s.remove(4); s -= {2501}\nprint(json.dumps([s[1398], s[1498], s[2000], s[2900]]))\n"
+          ],
+          "stdout_json": [
+            2800,
+            1,
+            1005,
+            2807
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t6",
+      "kind": "target",
+      "description": "many removals and additions in a fixed order",
+      "steps": [
+        {
+          "argv": [
+            "python",
+            "-c",
+            "import json\nfrom sortedcontainers import *\n\ns = SortedList(range(6000))\nn = 1\nfor step in range(900):\n    n = (n * 1103515245 + 12345) % 2147483648\n    if step % 3 == 2:\n        s.add(n % 6000)\n    else:\n        del s[n % len(s)]\nwhole = list(s)\nprint(json.dumps([len(s), sum(s[i] != whole[i] for i in range(len(whole))), whole == sorted(whole)]))\n"
+          ],
+          "stdout_json": [
+            5700,
+            0,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "id": "r1",
+      "kind": "regression",
+      "description": "additions keep positions right",
+      "steps": [
+        {
+          "argv": [
+            "python",
+            "-c",
+            "import json\nfrom sortedcontainers import *\n\ns = SortedList(range(0, 6000, 2))\ns[1500]\ns.add(1); s.add(2001)\nprint(json.dumps([s[1], s[1500], s[2500], len(s)]))\n"
+          ],
+          "stdout_json": [
+            1,
+            2996,
+            4996,
+            3002
+          ]
+        }
+      ]
+    },
+    {
+      "id": "r2",
+      "kind": "regression",
+      "description": "removals that join two inner lists",
+      "steps": [
+        {
+          "argv": [
+            "python",
+            "-c",
+            "import json\nfrom sortedcontainers import *\n\ns = SortedKeyList(range(3000), key=lambda n: n)\ns[1500]\nfor value in range(1000, 1600):\n    s.remove(value)\nprint(json.dumps([s[999], s[1000], s[2000], len(s)]))\n"
+          ],
+          "stdout_json": [
+            999,
+            1600,
+            2600,
+            2400
+          ]
+        }
+      ]
+    },
+    {
+      "id": "r3",
+      "kind": "regression",
+      "description": "slices and the empty list",
+      "steps": [
+        {
+          "argv": [
+            "python",
+            "-c",
+            "import json\nfrom sortedcontainers import *\n\ns = SortedList(range(2500))\npart = s[1200:1204]\ndel s[0:2500]\ns.add(7)\nprint(json.dumps([part, list(s), s[0]]))\n"
+          ],
+          "stdout_json": [
+            [
+              1200,
+              1201,
+              1202,
+              1203
+            ],
+            [
+              7
+            ],
+            7
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "name": "sorted_set_update",
+  "family": "bulk-update",
+  "difficulty": 3,
+  "seed": 14,
+  "objective": "SortedSet goes wrong when an in-place operation touches a few values of a large set. After update() the set can yield a value twice. difference_update() is broken for small inputs as well. Both must behave like the same methods of a built-in set, |= and -= included, and iteration, length, and positions must agree afterwards. Everything else must keep working as it does now. Change only Python files under src/sortedcontainers. The reported case is in tests/test_reported.py, and it is one example of the problem. Run it with: PYTHONPATH=src python -m unittest discover -s tests",
+  "editable": {
+    "paths": [
+      "src/sortedcontainers/"
+    ],
+    "suffixes": [
+      ".py"
+    ]
+  },
+  "feedback_command": [
+    "python",
+    "-m",
+    "unittest",
+    "discover",
+    "-s",
+    "tests"
+  ],
+  "step_budget": 20,
+  "max_attempts": 3,
+  "source": {
+    "repository": "https://github.com/grantjenks/python-sortedcontainers",
+    "commit": "3ac358631f58c1347f1d6d2d92784117db0f38ed",
+    "license": "Apache-2.0",
+    "lock_file": "requirements.lock"
+  },
+  "setup_revision": "seeded-fault-1",
+  "command_timeout_s": 30
+}

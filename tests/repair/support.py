@@ -26,12 +26,12 @@ def catalog() -> TaskCatalog:
 
 
 def approved() -> ApprovedTask:
-    names = catalog().approved()
-    return catalog().resolve(names[0])
+    return next(task for task in map(catalog().resolve, catalog().approved()) if task.spec.name == FIXTURE.name)
 
 
 def copy_of_tasks(target: Path) -> Path:
-    shutil.copytree(TASKS, target / "tasks")
+    """The fixture task alone, in a folder a test may change."""
+    shutil.copytree(FIXTURE, target / "tasks" / FIXTURE.name)
     return target / "tasks"
 
 
@@ -41,7 +41,7 @@ def edit_json(path: Path, **changes) -> None:
 
 def solution_changes(task: ApprovedTask, name: str) -> ChangeSet:
     """A checked-in solution as the change set an agent would have submitted."""
-    overlay = read_directory(FIXTURE / "private" / "solutions" / name)
+    overlay = read_directory(TASKS / task.spec.name / "private" / "solutions" / name)
     return change_set(task.baseline, {**task.baseline, **overlay})
 
 

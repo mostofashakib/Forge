@@ -1,4 +1,4 @@
-"""Run the example repair task end to end and print what happened.
+"""Run repair tasks end to end and print what happened.
 
     FORGE_REPAIR_SANDBOX=docker python -m examples.repair_pilot --out pilot_out
 
@@ -7,7 +7,7 @@ a direct fix, a fix after a failed attempt, and a plausible fix the public
 tests pass and the verifier does not. Their records say `scripted:`, so nobody
 mistakes them for a model. Name a model to measure one instead:
 
-    ... --agent ollama:qwen3.8:27b --rollouts 10
+    ... --agent ollama:qwen3.8:27b --rollouts 3 --task cache_replace --task query_zero
 
 Everything is written under `--out`: a database of its own, and the dataset
 exported twice, which must come out the same.
@@ -35,7 +35,7 @@ from forge.safety.types import DataSource
 from forge.taskfactory.policy import Policy, Submit, shell_policy, target_problem
 from forge.taskfactory.schemas import GoldenStep
 
-TASK = "batch_replay"
+SCRIPTED_TASK = "batch_replay"
 PROCESSOR = "src/batchledger/processor.py"
 
 _LOOP = '''    updated = list(records)
@@ -89,12 +89,20 @@ def main() -> None:
     engine = create_engine(f"sqlite:///{options.out / 'repairs.db'}")
     Base.metadata.create_all(engine)
     service, catalog = service_from_env(), task_catalog()
-    task = catalog.resolve(next(name for name in catalog.approved() if name.startswith(f"{TASK}@")))
+    approved = {task.spec.name: task for task in map(catalog.resolve, catalog.approved())}
+    unknown = sorted(set(options.task) - set(approved))
+    if unknown:
+        raise SystemExit(f"no approved task is called {', '.join(unknown)}. Approved: {', '.join(approved)}")
     with Session(engine) as db:
-        for policy, request in _rollouts(options, task):
-            _run(service, db, task, policy, request)
+        for task in map(approved.get, options.task):
+            for policy, request in _rollouts(options, task):
+                _run(service, db, task, policy, request)
         first, second = (_export(db, catalog, options.out / f"dataset_{n}") for n in (1, 2))
-        summary = _summary(db)
+        judged = repair_registry.judged(db)
+        summary = {
+            name: _summary([item for item in judged if item.attempt.revision_id == approved[name].revision_id])
+            for name in options.task
+        }
     if first["content_digest"] != second["content_digest"]:
         raise SystemExit("the same records exported twice gave different content")
     print(json.dumps({"summary": summary, "dataset": first["attempts"], "use": first["use"],
@@ -105,8 +113,12 @@ def _options() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", type=Path, required=True, help="a new folder")
     parser.add_argument("--agent", default="", help="<provider>:<model>. Empty plays the three scripts")
-    parser.add_argument("--rollouts", type=int, default=10, help="how many rollouts a named agent gets")
+    parser.add_argument("--rollouts", type=int, default=10, help="how many rollouts a named agent gets on each task")
+    parser.add_argument("--task", action="append", default=[], help=f"a task name, repeatable. Default {SCRIPTED_TASK}")
     options = parser.parse_args()
+    options.task = list(dict.fromkeys(options.task)) or [SCRIPTED_TASK]
+    if not options.agent and options.task != [SCRIPTED_TASK]:
+        parser.error(f"the scripts only play {SCRIPTED_TASK}. Name an --agent for other tasks")
     problem = target_problem(options.agent) if options.agent else None
     if problem:
         parser.error(problem)
@@ -119,7 +131,7 @@ def _rollouts(options: argparse.Namespace, task: ApprovedTask) -> Iterator[tuple
             yield Script(choices), RolloutRequest(f"pilot-{name}", f"scripted:{name}")
         return
     for number in range(1, options.rollouts + 1):
-        yield shell_policy(options.agent, public_task(task)), RolloutRequest(f"pilot-{number:02d}", options.agent)
+        yield shell_policy(options.agent, public_task(task)), RolloutRequest(f"{task.spec.name}-{number:02d}", options.agent)
 
 
 def _run(service, db: Session, task: ApprovedTask, policy: Policy, request: RolloutRequest) -> None:
@@ -144,9 +156,8 @@ def _export(db: Session, catalog, out: Path) -> dict:
     return export_dataset(db, catalog, out, gate_from_env(out, DataSource.MODEL))
 
 
-def _summary(db: Session) -> dict:
+def _summary(judged: list) -> dict:
     """Rates over every rollout that started, failures and outages included."""
-    judged = repair_registry.judged(db)
     rollouts = {item.attempt.rollout_id for item in judged}
     accepted = [item.attempt for item in judged if item.report and item.report.decision == "accepted"]
     misled = [

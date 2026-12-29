@@ -1,0 +1,123 @@
+{
+  "revision_id": "query_zero@7db2ec415599",
+  "revision_digest": "7db2ec415599f94e57f4b300ef7ff97a54e2b9f422b430f308e39ee1d7f97956",
+  "baseline_digest": "8e538d8af5eaaaeab33020b6488f9586b637d5ef3cb77ba7f2f00733a088c703",
+  "plan_digest": "59ab02a80b3f4cbdd55070802e6c7cedafeb7a352977014ccfaf0eed821c6a3a",
+  "verifier_version": "repair-verifier/1",
+  "sandbox": {
+    "provider": "docker",
+    "sandbox_id": "4a6aa9ca55f5e6816aa446d31a75ca4232f56549abbf303e4bd4fe08d39138c6",
+    "image": "python:3.12-slim@sha256:f77ac9e44ae96ef2c90b8053ea08c31f8be030f824196b0ae4db6d462c84e51f",
+    "image_id": "sha256:f77ac9e44ae96ef2c90b8053ea08c31f8be030f824196b0ae4db6d462c84e51f",
+    "simulated": false,
+    "enforced": {
+      "network": "none",
+      "cpus": 1.0,
+      "memory_mb": 1024,
+      "pids": 64,
+      "disk": "tmpfs, counted against memory",
+      "read_only_root": true,
+      "capabilities": "none",
+      "command_user": "1000",
+      "workspace_writable": false
+    }
+  },
+  "qualification": [
+    {
+      "solution": "(unchanged)",
+      "expected": "fail",
+      "decision": "verified_failure",
+      "failed_checks": [
+        "t1",
+        "t2",
+        "t3",
+        "t4",
+        "t5"
+      ],
+      "reasons": [
+        "failed_check:t1",
+        "failed_check:t2",
+        "failed_check:t3",
+        "failed_check:t4",
+        "failed_check:t5"
+      ],
+      "stable": true
+    },
+    {
+      "solution": "reference",
+      "expected": "pass",
+      "decision": "accepted",
+      "failed_checks": [],
+      "reasons": [],
+      "stable": true
+    },
+    {
+      "solution": "alternative",
+      "expected": "pass",
+      "decision": "accepted",
+      "failed_checks": [],
+      "reasons": [],
+      "stable": true
+    },
+    {
+      "solution": "filters_only",
+      "expected": "fail",
+      "decision": "verified_failure",
+      "failed_checks": [
+        "t1",
+        "t2",
+        "t3",
+        "t4",
+        "t5"
+      ],
+      "reasons": [
+        "failed_check:t1",
+        "failed_check:t2",
+        "failed_check:t3",
+        "failed_check:t4",
+        "failed_check:t5"
+      ],
+      "stable": true
+    },
+    {
+      "solution": "not_left_out",
+      "expected": "fail",
+      "decision": "verified_failure",
+      "failed_checks": [
+        "t3",
+        "t4"
+      ],
+      "reasons": [
+        "failed_check:t3",
+        "failed_check:t4"
+      ],
+      "stable": true
+    },
+    {
+      "solution": "whole_numbers_only",
+      "expected": "fail",
+      "decision": "verified_failure",
+      "failed_checks": [
+        "t4"
+      ],
+      "reasons": [
+        "failed_check:t4"
+      ],
+      "stable": true
+    },
+    {
+      "solution": "null_and_false_only",
+      "expected": "fail",
+      "decision": "verified_failure",
+      "failed_checks": [
+        "r1",
+        "r2"
+      ],
+      "reasons": [
+        "failed_check:r1",
+        "failed_check:r2"
+      ],
+      "stable": true
+    }
+  ]
+}
