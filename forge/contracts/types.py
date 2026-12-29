@@ -138,7 +138,8 @@ class VerificationResult(BaseModel):
     def from_checks(
         cls, verifier_id: str, checks: list[CheckResult]
     ) -> "VerificationResult":
-        passed = all(c.passed for c in checks)
+        # No checks is no evidence, so it is not a pass.
+        passed = bool(checks) and all(c.passed for c in checks)
         score = sum(c.score for c in checks) / len(checks) if checks else 0.0
         return cls(verifier_id=verifier_id, passed=passed, score=score, checks=checks)
 
