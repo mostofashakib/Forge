@@ -18,7 +18,10 @@ router = APIRouter(prefix="/api/repair")
 
 @router.get("/tasks")
 def list_tasks() -> list[dict]:
-    return repair_service.public_tasks(task_catalog())
+    try:
+        return repair_service.public_tasks(task_catalog())
+    except ApprovalMismatch as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 @router.post("/submissions", status_code=202)

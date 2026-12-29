@@ -21,6 +21,8 @@ Decision = Literal["accepted", "verified_failure", "rejected", "quarantined"]
 Correctness = Literal["correct", "incorrect", "unknown"]
 Origin = Literal["rollout", "external"]
 
+_MAX_SUBMISSION_CHARS = 4_000_000
+
 
 class _Frozen(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -140,6 +142,14 @@ class ExternalSubmission(_Frozen):
     # Who or what wrote the changes, as the caller tells it.
     behavior_model: str = Field(pattern=r"^[A-Za-z0-9._:/@+-]{1,100}$")
     changes: tuple[FileChange, ...] = Field(max_length=200)
+
+    @model_validator(mode="after")
+    def _fits_in_a_record(self) -> "ExternalSubmission":
+        """A bound on what gets stored. The task's own, smaller limits are judged with the submission."""
+        size = sum(len(change.content_b64 or "") for change in self.changes)
+        if size > _MAX_SUBMISSION_CHARS:
+            raise ValueError(f"the changes take {size} characters and the most is {_MAX_SUBMISSION_CHARS}")
+        return self
 
 
 # -- Verdicts ---------------------------------------------------------------

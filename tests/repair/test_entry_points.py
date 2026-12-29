@@ -15,7 +15,7 @@ from backend.app.worker import repair_tasks
 from forge.cli.main import app as cli
 from forge.repair.trees import apply_changes
 from tests.backend.safety_helpers import use_safety_env
-from tests.repair.support import PRIVATE_MARKER, approved, solution_changes, with_extra
+from tests.repair.support import PRIVATE_MARKER, approved, copy_of_tasks, edit_json, solution_changes, with_extra
 
 
 @pytest.fixture(autouse=True)
@@ -182,3 +182,17 @@ def test_the_cli_explains_a_refusal_in_one_line(monkeypatch, tmp_path):
     result = _cli("reverify", "nope")
     assert result.exit_code == 2
     assert "FORGE_REPAIR_SANDBOX" in result.output and not re.search("Traceback", result.output)
+
+
+def test_an_oversized_submission_is_refused_before_it_is_stored(queued, db):
+    huge = with_extra(solution_changes(approved(), "reference"), "src/batchledger/big.py", b"x" * 5_000_000, kind="added")
+    assert TestClient(app).post("/api/repair/submissions", json=_body(changes=huge)).status_code == 422
+    assert repair_registry.judged(db) == []
+
+
+def test_a_task_edited_after_approval_is_named_when_tasks_are_listed(tmp_path, monkeypatch):
+    root = copy_of_tasks(tmp_path)
+    edit_json(root / "batch_replay/task.json", objective="easier")
+    monkeypatch.setenv("FORGE_REPAIR_TASKS_DIR", str(root))
+    answer = TestClient(app).get("/api/repair/tasks")
+    assert answer.status_code == 409 and "Approve it again" in answer.json()["detail"]

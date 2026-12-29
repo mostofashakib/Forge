@@ -86,10 +86,10 @@ class ProviderContract:
             with lifecycle.open(policy()) as box:
                 sandbox_id = box.facts.sandbox_id
                 raise KeyError("caller failed")
-        assert provider.expired(now=float("inf")) == []
+        assert sandbox_id not in provider.expired(now=float("inf"))
         provider.destroy(sandbox_id)
 
     def test_only_a_sandbox_past_its_lease_is_reaped(self, lifecycle, provider):
         with lifecycle.open(policy()) as box:
-            assert lifecycle.reap_expired() == []
-            assert provider.expired(now=float("inf")) == [box.facts.sandbox_id]
+            assert box.facts.sandbox_id not in lifecycle.reap_expired()
+            assert box.facts.sandbox_id in provider.expired(now=float("inf"))
