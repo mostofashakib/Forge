@@ -177,7 +177,7 @@ Copy the layout of `examples/repair_tasks/batch_replay`:
 - `task.json`: the objective, what may change, the budget, and the source commit.
 - `source/`: the correct repository at that commit. `examples/repair_tasks/fixture_commit.sh` prints the commit of a checked-in folder.
 - `setup/`: files laid over the source to seed the fault.
-- `private/plan.json`: the image by digest, limits, checks, and which solutions must pass or fail.
+- `private/plan.json`: the image by digest, limits, checks, and which solutions must pass or fail. `lifetime_s` is the sandbox's lease and has to cover a whole attempt, the model's thinking time included.
 - `private/solutions/`: at least one right solution and one plausible wrong one.
 
 Then run `forge repair approve <folder>`. It requires the untouched code to fail exactly the target checks, every right solution to pass, and every wrong one to fail, twice each. Any later edit makes the revision unusable until you approve it again.
@@ -250,6 +250,14 @@ Ten rollouts of a local `qwen4` on the one example task, on Docker, 2026-12-29:
 
 The task is too easy for this model to say anything about training value.
 
+Twelve rollouts of the same model on the six library tasks, two each, 2026-12-28:
+
+- Nine have no verdict. The tasks gave their sandboxes a 600 second lease and the model needed longer, up to 45 minutes for 20 steps. That was a mistake in the tasks. Their lease is now an hour.
+- Three finished, `query_zero` twice and `sorted_set_update` once, and all three were accepted on the first attempt.
+- The run took 14,246 seconds and 1,672,253 tokens, outages included.
+
+Forge had shown each dead sandbox to the model as a failing command, so the model kept working for up to 14 more steps. A rollout now stops at the first command a dead sandbox fails. Three verdicts say nothing about how hard these tasks are.
+
 ## A larger experiment, proposed and not run
 
 Question: does training on targeted Forge repairs beat the same number of tokens from public or random tasks?
@@ -259,4 +267,4 @@ Question: does training on targeted Forge repairs beat the same number of tokens
 - Split by repository and task family before generating anything. Keep whole families for evaluation, and never train on a family you evaluate.
 - Report pass@1 and pass@k on held-out families, performance kept on unrelated tasks, and cost per point gained. Give confidence intervals over at least three training seeds.
 - Count every failure and outage in the denominator. Leave the false-accept rate unknown until people audit a sample.
-- Start only after 20 or more approved tasks from several repositories exist. One task says nothing about generalization.
+- Start only after 20 or more approved tasks from several repositories exist. There are seven today, from four.

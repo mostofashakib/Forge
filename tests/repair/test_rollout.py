@@ -101,6 +101,27 @@ def test_a_dead_sandbox_is_recorded_as_infrastructure_with_nothing_to_grade(prov
     assert provider.machines == {}
 
 
+@pytest.mark.parametrize("choices, asked", [
+    ((shell("true"), shell("ls"), shell("ls"), Submit()), 2),  # Gone before a command.
+    ((shell("true"), Submit()), 2),  # Gone before the work is collected.
+])
+def test_a_sandbox_that_ended_is_an_outage_and_not_the_agents_mistake(provider, choices, asked):
+    """Its lease runs out while the model thinks. Docker then reports exit code 1 for every command."""
+    provider.dies_after, provider.dies_like_docker = 1, True
+    seen, policy = [], ScriptedPolicy(*choices)
+    with pytest.raises(SandboxFailure, match="no longer answers"):
+        rollout(provider, policy=policy, record=seen.append)
+    assert (seen[0].termination, seen[0].changes) == ("infrastructure_error", None)
+    assert [step.ok for step in seen[0].steps] == [True]
+    assert len(policy.seen) == asked
+
+
+def test_a_command_that_fails_in_a_healthy_sandbox_is_shown_to_the_agent(provider):
+    [attempt] = rollout(provider, shell("exit 3"), write_solution("reference"), Submit())
+    assert [step.ok for step in attempt.steps] == [False, True]
+    assert attempt.termination == "submitted"
+
+
 def test_a_provider_outage_is_recorded_and_raised(provider):
     seen = []
     with pytest.raises(ConnectionError):

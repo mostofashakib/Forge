@@ -1,12 +1,12 @@
 {
-  "revision_id": "sorted_positions@63c7083a3196",
-  "revision_digest": "63c7083a319632473761810f5865c25c3d24b49c9560189aad419bc3a4a7f121",
+  "revision_id": "sorted_positions@4ef5c115e84b",
+  "revision_digest": "4ef5c115e84bae6a8a21311e47e41616248ee134e166ebe8dc3af05bee0435a4",
   "baseline_digest": "d1e212383fe0aeb9c964d6faef5419fec04fa745405218a4f0f9ea31ce5c3d72",
-  "plan_digest": "b471bac671e5cbe49297ee7bd4c81b97fd77694fcbec7e3ff03bf9c011be7b88",
+  "plan_digest": "08ed71122f413407e58be3b3f8907acaecfee1bc13ad395bfa97cadf7c2edfa7",
   "verifier_version": "repair-verifier/1",
   "sandbox": {
     "provider": "docker",
-    "sandbox_id": "ef5be1798144944c4d13baf9beaf142b54ecc65330802a6dc6d87ae6c38f5298",
+    "sandbox_id": "fa2a31c1d54f30d84d3bdce32708fc32b21cb2b91c08c59492b6792cf963ea6a",
     "image": "python:3.12-slim@sha256:f77ac9e44ae96ef2c90b8053ea08c31f8be030f824196b0ae4db6d462c84e51f",
     "image_id": "sha256:f77ac9e44ae96ef2c90b8053ea08c31f8be030f824196b0ae4db6d462c84e51f",
     "simulated": false,
