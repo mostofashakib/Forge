@@ -94,7 +94,7 @@ def main() -> None:
     if unknown:
         raise SystemExit(f"no approved task is called {', '.join(unknown)}. Approved: {', '.join(approved)}")
     with Session(engine) as db:
-        for task in map(approved.get, options.task):
+        for task in (approved[name] for name in options.task):
             for policy, request in _rollouts(options, task):
                 _run(service, db, task, policy, request)
         first, second = (_export(db, catalog, options.out / f"dataset_{n}") for n in (1, 2))

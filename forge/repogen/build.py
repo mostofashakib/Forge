@@ -10,6 +10,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import Protocol
 
@@ -100,11 +101,11 @@ def build_repo_environment(
         return RepoBuildResult("dropped", "baseline could not run", toolchain=toolchain.name, log=str(exc)[-_LOG_CHARS:])
 
     stable = sorted(test for test, passed in runs[0].items() if passed and all(r.get(test) for r in runs[1:]))
-    common = dict(toolchain=toolchain.name, test_command=test_command, stable_tests=stable)
+    result = partial(RepoBuildResult, toolchain=toolchain.name, test_command=test_command, stable_tests=stable)
     if len(stable) < min_stable_tests:
         docker.discard("rmi", "-f", tag)
-        return RepoBuildResult("dropped", f"{len(stable)} stable tests, need {min_stable_tests}", **common)
-    return RepoBuildResult("ready", image_tag=tag, **common)
+        return result("dropped", f"{len(stable)} stable tests, need {min_stable_tests}")
+    return result("ready", image_tag=tag)
 
 
 def baseline_container(env_name: str, *, image: str, name: str, lifetime_s: int) -> dict:

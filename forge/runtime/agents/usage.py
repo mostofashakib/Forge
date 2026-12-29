@@ -8,8 +8,9 @@ class TokenCount:
 
     def add(self, usage: object, *fields: str) -> None:
         """Add the named counts of one response's usage block."""
-        counts = [getattr(usage, field, None) for field in fields]
-        if self.total is None or not all(isinstance(count, int) for count in counts):
+        found = [getattr(usage, field, None) for field in fields]
+        counts = [count for count in found if isinstance(count, int)]
+        if self.total is None or len(counts) < len(fields):
             self.total = None
         else:
             self.total += sum(counts)

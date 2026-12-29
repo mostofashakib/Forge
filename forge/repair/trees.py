@@ -109,7 +109,8 @@ def unpack_tree(archive: bytes, *, max_bytes: int) -> dict[str, FileEntry]:
                 path = member.name.removeprefix("./")
                 if member.isdir():
                     continue
-                if not member.isreg():
+                file = tar.extractfile(member) if member.isreg() else None
+                if file is None:
                     raise UnsafeArchive(f"{member.name} is not a plain file")
                 if not is_plain_path(path):
                     raise UnsafeArchive(f"{member.name!r} is not a plain relative path")
@@ -118,7 +119,7 @@ def unpack_tree(archive: bytes, *, max_bytes: int) -> dict[str, FileEntry]:
                 remaining -= member.size
                 if remaining < 0:
                     raise UnsafeArchive(f"the workspace is larger than {max_bytes} bytes")
-                tree[path] = FileEntry(tar.extractfile(member).read(), bool(member.mode & 0o111))
+                tree[path] = FileEntry(file.read(), bool(member.mode & 0o111))
     except tarfile.TarError as exc:
         raise UnsafeArchive(f"unreadable workspace archive: {exc}") from exc
     return tree

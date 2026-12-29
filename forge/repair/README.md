@@ -69,6 +69,7 @@ Sandbox A holds the agent. Sandbox B holds the candidate code and each check's i
 | When one check passes | `checks.py` | `test_checks_and_decision.py` |
 | The verdict and the reward | `decision.py`, and raise its version | `test_checks_and_decision.py` |
 | Which attempts become training rows | `dataset.py` | `test_dataset.py` |
+| How many outside submissions a task takes | `submit` in `repair_service.py`, `FORGE_REPAIR_SUBMISSIONS_PER_HOUR` | `test_entry_points.py` |
 | Limits, network, and cleanup | `forge/contracts/sandbox.py`, `forge/sandbox/lifecycle.py` | `tests/sandbox/provider_contract.py` |
 | One provider's SDK calls | That provider's file in `forge/sandbox/` | The same contract suite |
 
@@ -126,6 +127,8 @@ This is a real report on the plausible fix, as a submitter sees it. The public t
 | `provenance.jsonl` | Every attempt, excluded ones included, with the reason | Ids and digests only |
 | `dataset_manifest.json` | Counts, content digests, time, and cost | Written last |
 
+A recovery needs a mistake to recover from. If every earlier failed attempt changed nothing, the rollout is excluded with the reason `nothing_to_recover`.
+
 Later attempts stay out of the GRPO file because they start from different code than the first attempt. Mask the failed turns when you train on recovery sequences: only the `recovered` turn is a demonstration.
 
 A recovery row, shortened:
@@ -149,7 +152,23 @@ A recovery row, shortened:
 
 Two exports of the same records give the same `content_digest`. Only `created_at` differs.
 
-An unknown cost is `null`, and one unknown cost makes the total `null`. Forge's agent adapters and sandbox providers report no price today, so cost per accepted example is unknown. Time per accepted example is measured, failed and rejected work included.
+An unknown cost is `null`, and one unknown cost makes the total `null`. Attempts by OpenAI-compatible and Anthropic agents record the tokens their provider reported. Nothing reports a price today, so cost per accepted example is unknown. Time per accepted example is measured, failed and rejected work included.
+
+## The tasks
+
+| Task | Code from | Split | The fault |
+|---|---|---|---|
+| `batch_replay` | Written for Forge | train | A resent batch is added twice |
+| `cache_replace` | cachetools, MIT | train | Size drifts when a replaced key is itself evicted |
+| `cache_ttl_refresh` | cachetools, MIT | train | A refreshed key keeps its old place in expiry order |
+| `sorted_positions` | sortedcontainers, Apache-2.0 | train | Removal leaves the position index stale, in two classes |
+| `sorted_set_update` | sortedcontainers, Apache-2.0 | train | Small in-place updates let the set and its list disagree |
+| `query_zero` | jmespath.py, MIT | eval | The number 0 counts as false |
+| `query_flatten` | jmespath.py, MIT | eval | `[]` binds too tightly and does not end a projection |
+
+Each `source/` folder holds the package files at the upstream commit in `task.json`, unchanged, plus an empty lock file. `FORGE_TEST_NETWORK=1 pytest tests/repair/test_checked_in_tasks.py` compares them with upstream. Upstream's own tests are left out because they would give the fault away. The public test shows one symptom, and in all six tasks at least one wrong fix passes it.
+
+No repository or fault family is in both splits. These are popular libraries, so assume a model has seen the correct code. Use private repositories for any result you want to publish.
 
 ## Add a task
 
@@ -194,11 +213,11 @@ Protected against, with tests:
 
 Not solved:
 
-- The checks are finite. A wrong fix that satisfies all seven of them is accepted.
-- The example's private plan is in a public repository, so it demonstrates the mechanism and measures nothing about secrecy.
+- The checks are finite. A wrong fix that satisfies all of a task's checks is accepted.
+- The private plans here are in a public repository, so they demonstrate the mechanism and measure nothing about secrecy.
 - Candidate code sees each check's inputs while it runs. It has no network, and it could still recognize an input it has met before.
 - A candidate that breaks its own sandbox gets quarantined. That avoids a false label and hides a possible attack, so watch the quarantine rate.
-- A submitter learns which check ids failed, with no rate limit. Repeated submissions leak information about the plan.
+- A submitter learns which check ids failed, so repeated submissions leak information about the plan. Each task takes 30 new submissions an hour over the API by default, from all callers together. That slows the leak and does not stop it, and one caller is able to use up the hour for everyone. The CLI has no limit.
 - Docker shares the host's kernel. Use a machine you are prepared to lose for hostile code.
 - On Daytona, the provider's own agent runs inside the sandbox and Forge trusts it.
 - Outside submissions carry no history Forge saw, so they get a verdict and never become training data.
@@ -213,6 +232,8 @@ One repository task, traced from generation to export at `c22dc31`:
 | What the agent does next | `taskfactory/attempt.py`, called by calibration | The model's own steps | Observation only | Turn loop extracted as `take_turns`, shared by both callers | `tests/taskfactory/test_attempt.py`, `test_rollout.py` |
 | Did a CLI or repo attempt pass | `envgen/grading_sandbox.py`, used by the task factory's CLI runner and `tiered_reward.py` | Checks on a snapshot of the agent's container | Medium. The snapshot holds everything the agent left | Untouched. Repairs rebuild from a clean baseline instead | `test_verifier.py` |
 | Did a code episode pass | `trust_boundary/adapters/code.py`, called by `VerifierTrustBoundary` | Fields the episode reported | Low. No evidence counted as a pass | No evidence, an explicit failure, or conflicting reports now fail | `test_unsupported_success_claims.py` |
+| Did a data, tool-use, or computer-use episode pass | The other adapters in `trust_boundary/adapters/` | Fields the episode reported | Low. No evidence counted as a pass | One failed `no_evidence` check | `test_unsupported_success_claims.py` |
+| Which adapter judges a task | `resolve_group_spec` in `trust_boundary/boundary.py` | The task's declared group | Low. A plain dict's group was ignored, so a code task reached the tool-use adapter | The declared group is honored | `test_unsupported_success_claims.py` |
 | Does an empty check list pass | `contracts/types.py`, `contracts/versioning.py` | None | None | An empty suite never passes | `test_unsupported_success_claims.py` |
 | Reward | `VerifierComposer` and its presets | Check results | High | Reused, with the binary preset | `test_checks_and_decision.py` |
 | Outage or failure | `runtime/reliability/failures.py` | Exception type | High | Sandbox errors extend it | `tests/sandbox/test_lifecycle.py` |
