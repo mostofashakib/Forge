@@ -32,6 +32,7 @@ from forge.repair.rollout import RolloutRequest
 from forge.repair.tasks import ApprovedTask, public_task
 from forge.runtime.errors import ForgeError
 from forge.safety.types import DataSource
+from forge.sandbox.errors import SandboxFailure
 from forge.taskfactory.policy import Policy, Submit, shell_policy, target_problem
 from forge.taskfactory.schemas import GoldenStep
 
@@ -140,7 +141,7 @@ def _run(service, db: Session, task: ApprovedTask, policy: Policy, request: Roll
         attempts = service.rollout(
             db, task.revision_id, policy, request, tokens_used=getattr(policy, "tokens_used", lambda: None),
         )
-    except (ForgeError, ConnectionError, TimeoutError) as exc:
+    except (ForgeError, SandboxFailure, ConnectionError, TimeoutError) as exc:
         print(f"{request.rollout_id}: stopped by {type(exc).__name__}: {exc}", flush=True)
         return
     for attempt in attempts:

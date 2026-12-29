@@ -258,6 +258,24 @@ Twelve rollouts of the same model on the six library tasks, two each, 2026-12-28
 
 Forge had shown each dead sandbox to the model as a failing command, so the model kept working for up to 14 more steps. A rollout now stops at the first command a dead sandbox fails. Three verdicts say nothing about how hard these tasks are.
 
+One more rollout on each of the six, with the hour-long lease, 2026-12-29:
+
+| Task | Result | Attempts | Seconds | Tokens |
+|---|---|---|---|---|
+| `cache_replace` | Accepted on the second attempt | 2 | 4,158 | 875,099 |
+| `cache_ttl_refresh` | Accepted | 1 | 1,950 | 188,821 |
+| `sorted_positions` | Accepted | 1 | 1,381 | 164,271 |
+| `sorted_set_update` | Accepted | 1 | 826 | 151,066 |
+| `query_zero` | Accepted | 1 | 186 | 52,376 |
+| `query_flatten` | No verdict. The lease ended after 17 of 20 steps | 1 | 4,915 | 193,928 |
+
+- The first attempt at `cache_replace` used all 20 steps and edited nothing. The second is a restart, so the export leaves it out of the recoveries.
+- No patch passed the public test and then failed verification. Nobody audited the verdicts.
+- `query_flatten` has no verdict from any of its three rollouts. An hour is too short for this model on this machine.
+- One rollout per task is too few to rank the tasks by difficulty.
+
+The model tried to download the published library with `pip download` in 6 of these 18 rollouts. Every try failed, because the sandbox has no network. Nothing flags such a step. `sorted_set_update` was accepted after one, so the step is in the exported `sft_pairs.jsonl`. Do not train on this data until the export handles it.
+
 ## A larger experiment, proposed and not run
 
 Question: does training on targeted Forge repairs beat the same number of tokens from public or random tasks?
