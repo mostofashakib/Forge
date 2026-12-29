@@ -100,7 +100,9 @@ class VerifierTrustBoundary(Verifier):
 
         metadata: dict[str, Any] = {}
         if isinstance(task, dict):
-            metadata = task.get("metadata", {})
+            # A plain task may declare its group beside its metadata, as VerifierEngine reads it.
+            declared = {key: task[key] for key in ("group_spec", "verifier_group", "group") if task.get(key)}
+            metadata = {**declared, **(task.get("metadata") or {})}
             task_name = task.get("name", "")
             task_obj = task.get("objective", "")
         else:

@@ -1,0 +1,203 @@
+{
+  "split": "eval",
+  "image": "python:3.12-slim@sha256:f77ac9e44ae96ef2c90b8053ea08c31f8be030f824196b0ae4db6d462c84e51f",
+  "resources": {
+    "cpus": 1.0,
+    "memory_mb": 1024,
+    "disk_mb": 3072,
+    "pids": 64,
+    "lifetime_s": 3600,
+    "output_bytes": 65536
+  },
+  "limits": {
+    "max_files": 40,
+    "max_file_bytes": 131072,
+    "max_total_bytes": 524288
+  },
+  "step_timeout_s": 10,
+  "env": {
+    "PYTHONPATH": "/workspace"
+  },
+  "solutions": {
+    "reference": "pass",
+    "alternative": "pass",
+    "filters_only": "fail",
+    "not_left_out": "fail",
+    "whole_numbers_only": "fail",
+    "null_and_false_only": "fail"
+  },
+  "checks": [
+    {
+      "id": "t1",
+      "kind": "target",
+      "description": "or keeps a zero",
+      "steps": [
+        {
+          "argv": [
+            "python",
+            "-c",
+            "import json, jmespath\ndef ask(data, *expressions):\n    print(json.dumps([jmespath.search(e, data) for e in expressions]))\n\nask({\"n\": 0, \"m\": 5}, \"n || m\", \"missing || n\", \"n || `9`\")\n"
+          ],
+          "stdout_json": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t2",
+      "kind": "target",
+      "description": "and goes past a zero",
+      "steps": [
+        {
+          "argv": [
+            "python",
+            "-c",
+            "import json, jmespath\ndef ask(data, *expressions):\n    print(json.dumps([jmespath.search(e, data) for e in expressions]))\n\nask({\"n\": 0, \"m\": 5}, \"n && m\", \"m && n\", \"n && missing\")\n"
+          ],
+          "stdout_json": [
+            5,
+            0,
+            null
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t3",
+      "kind": "target",
+      "description": "not of a zero",
+      "steps": [
+        {
+          "argv": [
+            "python",
+            "-c",
+            "import json, jmespath\ndef ask(data, *expressions):\n    print(json.dumps([jmespath.search(e, data) for e in expressions]))\n\nask({\"n\": 0, \"rows\": [{\"id\": 1, \"n\": 0}, {\"id\": 2}, {\"id\": 3, \"n\": 7}]}, \"!n\", \"!!n\", \"rows[?!n].id\")\n"
+          ],
+          "stdout_json": [
+            false,
+            true,
+            [
+              2
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t4",
+      "kind": "target",
+      "description": "a zero with a decimal point",
+      "steps": [
+        {
+          "argv": [
+            "python",
+            "-c",
+            "import json, jmespath\ndef ask(data, *expressions):\n    print(json.dumps([jmespath.search(e, data) for e in expressions]))\n\nask({\"n\": 0.0, \"rows\": [{\"id\": 1, \"n\": 0.0}, {\"id\": 2, \"n\": -0.0}, {\"id\": 3}]}, \"n || `1`\", \"!n\", \"rows[?n].id\")\n"
+          ],
+          "stdout_json": [
+            0.0,
+            false,
+            [
+              1,
+              2
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t5",
+      "kind": "target",
+      "description": "a zero deep inside a filter",
+      "steps": [
+        {
+          "argv": [
+            "python",
+            "-c",
+            "import json, jmespath\ndef ask(data, *expressions):\n    print(json.dumps([jmespath.search(e, data) for e in expressions]))\n\nask({\"rows\": [{\"id\": 1, \"a\": 0, \"b\": 1}, {\"id\": 2, \"b\": 1}, {\"id\": 3, \"a\": 2, \"b\": 0}]}, \"rows[?a && b].id\", \"rows[?(a || b) == `0`].id\")\n"
+          ],
+          "stdout_json": [
+            [
+              1,
+              3
+            ],
+            [
+              1
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "r1",
+      "kind": "regression",
+      "description": "the five false values",
+      "steps": [
+        {
+          "argv": [
+            "python",
+            "-c",
+            "import json, jmespath\ndef ask(data, *expressions):\n    print(json.dumps([jmespath.search(e, data) for e in expressions]))\n\nask({\"v\": [False, None, \"\", [], {}]}, \"v[0] || 'x'\", \"v[1] || 'x'\", \"v[2] || 'x'\", \"v[3] || 'x'\", \"v[4] || 'x'\", \"[!v[0], !v[1], !v[2], !v[3], !v[4]]\")\n"
+          ],
+          "stdout_json": [
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            [
+              true,
+              true,
+              true,
+              true,
+              true
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "r2",
+      "kind": "regression",
+      "description": "and returns the false value it met",
+      "steps": [
+        {
+          "argv": [
+            "python",
+            "-c",
+            "import json, jmespath\ndef ask(data, *expressions):\n    print(json.dumps([jmespath.search(e, data) for e in expressions]))\n\nask({\"e\": [], \"o\": {}, \"s\": \"\", \"m\": 5}, \"e && m\", \"o && m\", \"s && m\", \"m && s\")\n"
+          ],
+          "stdout_json": [
+            [],
+            {},
+            "",
+            ""
+          ]
+        }
+      ]
+    },
+    {
+      "id": "r3",
+      "kind": "regression",
+      "description": "comparisons keep numbers and booleans apart",
+      "steps": [
+        {
+          "argv": [
+            "python",
+            "-c",
+            "import json, jmespath\ndef ask(data, *expressions):\n    print(json.dumps([jmespath.search(e, data) for e in expressions]))\n\nask({\"n\": 0, \"f\": False, \"one\": 1, \"t\": True}, \"n == f\", \"one == t\", \"n == `0`\", \"n < one\")\n"
+          ],
+          "stdout_json": [
+            false,
+            false,
+            true,
+            true
+          ]
+        }
+      ]
+    }
+  ]
+}

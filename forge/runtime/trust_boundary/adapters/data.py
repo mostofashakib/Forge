@@ -100,12 +100,4 @@ class DataAdapter(BaseVerifierGroupAdapter):
                 evidence=f"State '{key}': expected {expected_val!r}, got {actual!r}",
             ))
 
-        if not checks:
-            checks.append(CheckResult(
-                name="data:basic_completion",
-                passed=True,
-                score=1.0,
-                evidence="Data pipeline executed cleanly",
-            ))
-
-        return checks
+        return self.or_no_evidence(checks)

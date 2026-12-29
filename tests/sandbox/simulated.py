@@ -57,6 +57,8 @@ class SimulatedProvider:
         self.create_failures = 0
         # Commands to answer before the sandbox stops answering at all.
         self.dies_after: int | None = None
+        # Docker reports a container that is gone as a command that exited with 1.
+        self.dies_like_docker = False
         self.created: list[SandboxPolicy] = []
         self._ids = itertools.count(1)
 
@@ -88,6 +90,8 @@ class SimulatedProvider:
         self._unpack(archive, workspace)
 
     def read_workspace(self, sandbox_id: str, max_bytes: int) -> bytes:
+        if self.dies_after == 0 and self.dies_like_docker:
+            raise WorkspaceUnreadable("No such container")
         buffer = io.BytesIO()
         with tarfile.open(fileobj=buffer, mode="w") as archive:
             archive.add(self._machine(sandbox_id).path(WORKSPACE), arcname=".")
@@ -106,6 +110,8 @@ class SimulatedProvider:
             tar.extractall(target, filter="data")
 
     def run(self, sandbox_id: str, command: SandboxCommand) -> CommandResult:
+        if self.dies_after == 0 and self.dies_like_docker:
+            return CommandResult("exited", 1, "", "No such container")
         machine, policy = self._machine(sandbox_id), self.policies[sandbox_id]
         if self.dies_after is not None:
             self.dies_after -= 1

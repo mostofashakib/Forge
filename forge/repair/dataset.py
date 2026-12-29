@@ -4,13 +4,14 @@ This station reads stored records. It never works out correctness or reward:
 both come from the authoritative report. It adds only what a dataset needs to
 know, which is where an attempt belongs and why one stays out.
 
-A recovery is a success whose every earlier attempt has a verified failure.
+A recovery is a success whose every earlier attempt has a verified failure, and
+at least one of them changed something. Starting over is not a recovery.
 The failed attempts stay in the sequence, labeled as failures, so nobody
 trains on a mistake as if it were the answer.
 """
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence, Set
 from dataclasses import dataclass
 from typing import Literal
 
@@ -117,10 +118,15 @@ def admit(judged: Iterable[Judged], curation: Curation) -> list[Admission]:
     """One admission per attempt, in a fixed order whatever order the records arrive in."""
     ordered = sorted(judged, key=lambda item: (item.attempt.rollout_id, item.attempt.sequence, item.attempt.attempt_id))
     labels: dict[str, Label] = {}
+    mistaken: set[str] = set()  # Attempts that end a chain with at least one wrong change in it.
     admissions = []
     for item in ordered:
-        admission = _admission(item, curation, labels)
-        labels[item.attempt.attempt_id] = admission.label
+        attempt = item.attempt
+        admission = _admission(item, curation, labels, mistaken)
+        labels[attempt.attempt_id] = admission.label
+        changed = attempt.changes is not None and bool(attempt.changes.changes)
+        if admission.label == "negative" and (changed or attempt.parent_attempt_id in mistaken):
+            mistaken.add(attempt.attempt_id)
         admissions.append(admission)
     return admissions
 
@@ -141,14 +147,18 @@ def dataset_rows(admissions: Sequence[Admission]) -> dict[str, list[dict]]:
     }
 
 
-def _admission(item: Judged, curation: Curation, labels: Mapping[str, Label]) -> Admission:
+def _admission(item: Judged, curation: Curation, labels: Mapping[str, Label], mistaken: Set[str]) -> Admission:
     reason = _exclusion(item, curation) or _lineage_problem(item.attempt, labels)
     if reason:
         return Admission(item, "excluded", reason)
     report, _ = item.verdict
     if report.decision == "verified_failure":
         return Admission(item, "negative")
-    return Admission(item, "recovery" if item.attempt.parent_attempt_id else "direct")
+    if item.attempt.parent_attempt_id is None:
+        return Admission(item, "direct")
+    if item.attempt.parent_attempt_id not in mistaken:
+        return Admission(item, "excluded", "nothing_to_recover")
+    return Admission(item, "recovery")
 
 
 def _exclusion(item: Judged, curation: Curation) -> str:

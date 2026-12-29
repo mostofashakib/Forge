@@ -125,12 +125,4 @@ class CodeAdapter(BaseVerifierGroupAdapter):
                 evidence=f"State '{key}': expected {expected_val!r}, got {actual!r}",
             ))
 
-        if not checks:
-            checks.append(CheckResult(
-                name="code:no_evidence",
-                passed=False,
-                score=0.0,
-                evidence="The state holds nothing this adapter can check",
-            ))
-
-        return checks
+        return self.or_no_evidence(checks)

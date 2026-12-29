@@ -1,0 +1,283 @@
+{
+  "split": "train",
+  "image": "python:3.12-slim@sha256:f77ac9e44ae96ef2c90b8053ea08c31f8be030f824196b0ae4db6d462c84e51f",
+  "resources": {
+    "cpus": 1.0,
+    "memory_mb": 1024,
+    "disk_mb": 3072,
+    "pids": 64,
+    "lifetime_s": 3600,
+    "output_bytes": 65536
+  },
+  "limits": {
+    "max_files": 40,
+    "max_file_bytes": 131072,
+    "max_total_bytes": 524288
+  },
+  "step_timeout_s": 10,
+  "env": {
+    "PYTHONPATH": "/workspace/src"
+  },
+  "solutions": {
+    "reference": "pass",
+    "alternative": "pass",
+    "recount_after": "fail",
+    "fifo_only": "fail",
+    "delete_first": "fail"
+  },
+  "checks": [
+    {
+      "id": "t1",
+      "kind": "target",
+      "description": "FIFO: the replaced key is evicted first, then the next one",
+      "steps": [
+        {
+          "argv": [
+            "python",
+            "-c",
+            "import json\nfrom cachetools import *\ndef state(cache):\n    return {\"items\": sorted(cache.items()), \"currsize\": cache.currsize}\nsize = lambda value: value\n\nc = FIFOCache(10, getsizeof=size)\nc[\"a\"] = 4; c[\"b\"] = 3; c[\"c\"] = 2; c[\"a\"] = 6\nprint(json.dumps(state(c)))\n"
+          ],
+          "stdout_json": {
+            "items": [
+              [
+                "a",
+                6
+              ],
+              [
+                "c",
+                2
+              ]
+            ],
+            "currsize": 8
+          }
+        }
+      ]
+    },
+    {
+      "id": "t2",
+      "kind": "target",
+      "description": "LRU: the same, then the cache keeps working",
+      "steps": [
+        {
+          "argv": [
+            "python",
+            "-c",
+            "import json\nfrom cachetools import *\ndef state(cache):\n    return {\"items\": sorted(cache.items()), \"currsize\": cache.currsize}\nsize = lambda value: value\n\nc = LRUCache(10, getsizeof=size)\nc[\"a\"] = 5; c[\"b\"] = 4; c[\"a\"] = 7\nfirst = state(c)\nc[\"d\"] = 3\nprint(json.dumps([first, state(c)]))\n"
+          ],
+          "stdout_json": [
+            {
+              "items": [
+                [
+                  "a",
+                  7
+                ]
+              ],
+              "currsize": 7
+            },
+            {
+              "items": [
+                [
+                  "a",
+                  7
+                ],
+                [
+                  "d",
+                  3
+                ]
+              ],
+              "currsize": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t3",
+      "kind": "target",
+      "description": "LFU: the least used key is the one being replaced",
+      "steps": [
+        {
+          "argv": [
+            "python",
+            "-c",
+            "import json\nfrom cachetools import *\ndef state(cache):\n    return {\"items\": sorted(cache.items()), \"currsize\": cache.currsize}\nsize = lambda value: value\n\nc = LFUCache(12, getsizeof=size)\nc[\"a\"] = 5; c[\"b\"] = 4; c[\"c\"] = 3\nc[\"b\"]; c[\"c\"]; c[\"c\"]\nc[\"a\"] = 6\nprint(json.dumps(state(c)))\n"
+          ],
+          "stdout_json": {
+            "items": [
+              [
+                "a",
+                6
+              ],
+              [
+                "c",
+                3
+              ]
+            ],
+            "currsize": 9
+          }
+        }
+      ]
+    },
+    {
+      "id": "t4",
+      "kind": "target",
+      "description": "TTL: replacement with a fixed clock",
+      "steps": [
+        {
+          "argv": [
+            "python",
+            "-c",
+            "import json\nfrom cachetools import *\ndef state(cache):\n    return {\"items\": sorted(cache.items()), \"currsize\": cache.currsize}\nsize = lambda value: value\n\nc = TTLCache(9, ttl=50, timer=lambda: 0, getsizeof=size)\nc[\"a\"] = 4; c[\"b\"] = 5; c[\"a\"] = 9\nprint(json.dumps(state(c)))\n"
+          ],
+          "stdout_json": {
+            "items": [
+              [
+                "a",
+                9
+              ]
+            ],
+            "currsize": 9
+          }
+        }
+      ]
+    },
+    {
+      "id": "t5",
+      "kind": "target",
+      "description": "RR: the choice falls on the key being replaced",
+      "steps": [
+        {
+          "argv": [
+            "python",
+            "-c",
+            "import json\nfrom cachetools import *\ndef state(cache):\n    return {\"items\": sorted(cache.items()), \"currsize\": cache.currsize}\nsize = lambda value: value\n\nc = RRCache(9, choice=lambda keys: keys[0], getsizeof=size)\nc[\"a\"] = 4; c[\"b\"] = 5; c[\"a\"] = 8\nprint(json.dumps(state(c)))\n"
+          ],
+          "stdout_json": {
+            "items": [
+              [
+                "a",
+                8
+              ]
+            ],
+            "currsize": 8
+          }
+        }
+      ]
+    },
+    {
+      "id": "r1",
+      "kind": "regression",
+      "description": "LFU keeps a key's use count when its value is replaced",
+      "steps": [
+        {
+          "argv": [
+            "python",
+            "-c",
+            "import json\nfrom cachetools import *\ndef state(cache):\n    return {\"items\": sorted(cache.items()), \"currsize\": cache.currsize}\nsize = lambda value: value\n\nc = LFUCache(6, getsizeof=size)\nc[\"a\"] = 2; c[\"a\"]; c[\"a\"]; c[\"b\"] = 2; c[\"b\"]; c[\"a\"] = 3\nc[\"c\"] = 3\nprint(json.dumps(state(c)))\n"
+          ],
+          "stdout_json": {
+            "items": [
+              [
+                "a",
+                3
+              ],
+              [
+                "c",
+                3
+              ]
+            ],
+            "currsize": 6
+          }
+        }
+      ]
+    },
+    {
+      "id": "r2",
+      "kind": "regression",
+      "description": "a value that never fits is refused and changes nothing",
+      "steps": [
+        {
+          "argv": [
+            "python",
+            "-c",
+            "import json\nfrom cachetools import *\ndef state(cache):\n    return {\"items\": sorted(cache.items()), \"currsize\": cache.currsize}\nsize = lambda value: value\n\nc = LRUCache(5, getsizeof=size)\nc[\"a\"] = 2; c[\"b\"] = 3\ntry:\n    c[\"a\"] = 6\n    refused = False\nexcept ValueError:\n    refused = True\nprint(json.dumps([refused, state(c)]))\n"
+          ],
+          "stdout_json": [
+            true,
+            {
+              "items": [
+                [
+                  "a",
+                  2
+                ],
+                [
+                  "b",
+                  3
+                ]
+              ],
+              "currsize": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "r3",
+      "kind": "regression",
+      "description": "a smaller value frees space and evicts nothing",
+      "steps": [
+        {
+          "argv": [
+            "python",
+            "-c",
+            "import json\nfrom cachetools import *\ndef state(cache):\n    return {\"items\": sorted(cache.items()), \"currsize\": cache.currsize}\nsize = lambda value: value\n\nc = FIFOCache(9, getsizeof=size)\nc[\"a\"] = 5; c[\"b\"] = 4; c[\"a\"] = 1; c[\"c\"] = 4\nprint(json.dumps(state(c)))\n"
+          ],
+          "stdout_json": {
+            "items": [
+              [
+                "a",
+                1
+              ],
+              [
+                "b",
+                4
+              ],
+              [
+                "c",
+                4
+              ]
+            ],
+            "currsize": 9
+          }
+        }
+      ]
+    },
+    {
+      "id": "r4",
+      "kind": "regression",
+      "description": "without getsizeof every item counts as one",
+      "steps": [
+        {
+          "argv": [
+            "python",
+            "-c",
+            "import json\nfrom cachetools import *\ndef state(cache):\n    return {\"items\": sorted(cache.items()), \"currsize\": cache.currsize}\nsize = lambda value: value\n\nc = LRUCache(2)\nc[\"a\"] = 10; c[\"b\"] = 20; c[\"a\"] = 30; c[\"c\"] = 40\nprint(json.dumps(state(c)))\n"
+          ],
+          "stdout_json": {
+            "items": [
+              [
+                "a",
+                30
+              ],
+              [
+                "c",
+                40
+              ]
+            ],
+            "currsize": 2
+          }
+        }
+      ]
+    }
+  ]
+}

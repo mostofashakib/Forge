@@ -26,6 +26,17 @@ class BaseVerifierGroupAdapter(ABC):
     ) -> list[CheckResult]:
         """Execute domain-specific verification checks inside the trust boundary."""
 
+    def or_no_evidence(self, checks: list[CheckResult]) -> list[CheckResult]:
+        """The checks, or one failed check when nothing could be checked. An episode nobody checked never passes."""
+        if checks:
+            return checks
+        return [CheckResult(
+            name=f"{self.group_type.value}:no_evidence",
+            passed=False,
+            score=0.0,
+            evidence="The episode holds nothing this adapter can check",
+        )]
+
     @staticmethod
     def extract_steps(trajectory: Any) -> list[Any]:
         """Extract step objects from trajectory if present."""

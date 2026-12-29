@@ -538,7 +538,7 @@ Turn permissively licensed GitHub repos into coding environments. You describe w
 
 ### Verified Software Repair
 
-An agent repairs a seeded fault in a small repository, and an independent verifier decides whether it worked. The verifier starts its own sandbox from the approved baseline, applies only the submitted file changes, and compares outputs with answers the candidate never receives. An outage leaves an attempt without a verdict, so it never becomes a negative example.
+An agent repairs a seeded fault in a repository, and an independent verifier decides whether it worked. The verifier starts its own sandbox from the approved baseline, applies only the submitted file changes, and compares outputs with answers the candidate never receives. An outage leaves an attempt without a verdict, so it never becomes a negative example.
 
 The dataset keeps direct fixes, recoveries after a failed attempt, and verified failures apart. Sandboxes run on Docker or Daytona. The Daytona adapter has not run against a live account yet.
 
@@ -920,6 +920,7 @@ imports, animated premade UIs, and tests that assert only the happy path.
 | `FORGE_REPAIR_SANDBOX` | - | Where repair sandboxes run: `docker` or `daytona`. Unset turns repair verification off |
 | `DAYTONA_API_KEY` | - | Required when `FORGE_REPAIR_SANDBOX=daytona` |
 | `FORGE_REPAIR_TASKS_DIR` | `examples/repair_tasks` | Folder of repair tasks. The Docker image ships none |
+| `FORGE_REPAIR_SUBMISSIONS_PER_HOUR` | `30` | Most new submissions one repair task takes over the API in an hour, from all callers together. More get a 429 |
 
 ### Container Images & Resource Limits
 

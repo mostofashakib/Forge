@@ -7,6 +7,7 @@ about correctness itself.
 from __future__ import annotations
 
 from collections.abc import Callable
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.orm import Session
 
@@ -32,6 +33,10 @@ class NothingToVerify(ValueError):
     """The attempt left no changes to check, because it was cut short or could not be collected."""
 
 
+class TooManySubmissions(RuntimeError):
+    """The task has taken its share of new submissions for now."""
+
+
 class RolloutExists(ValueError):
     """The rollout id was used before. A new rollout needs a new id."""
 
@@ -51,15 +56,20 @@ def service_from_env() -> "RepairService":
     return RepairService(task_catalog(), SandboxLifecycle(provider))
 
 
-def submit(db: Session, catalog: TaskCatalog, submission: ExternalSubmission) -> str:
+def submit(
+    db: Session, catalog: TaskCatalog, submission: ExternalSubmission, *, hourly_limit: int | None = None
+) -> str:
     """Store an outside caller's changes as an attempt and return its id. Nothing runs yet.
 
     Forge did not watch this work happen, so the attempt records no steps and
     is marked external. It gets a verdict and never becomes training data.
+
+    `hourly_limit` bounds new submissions per task, since each verdict tells a
+    stranger a little about the private checks. The operator's CLI sets none.
     """
     task = catalog.resolve(submission.revision_id)
     changes = ChangeSet(changes=submission.changes)
-    rollout_id = f"ext-{submission.request_id}"
+    rollout_id = f"{repair_registry.EXTERNAL_PREFIX}{submission.request_id}"
     record = AttemptRecord(
         attempt_id=f"{rollout_id}-a1",
         rollout_id=rollout_id,
@@ -76,6 +86,10 @@ def submit(db: Session, catalog: TaskCatalog, submission: ExternalSubmission) ->
         prompt=public_task(task).objective,
         termination="external",
     )
+    if hourly_limit is not None and repair_registry.get_attempt(db, record.attempt_id) is None:
+        recent = repair_registry.external_since(db, task.spec.name, datetime.now(timezone.utc) - timedelta(hours=1))
+        if recent >= hourly_limit:
+            raise TooManySubmissions(f"{task.spec.name} takes {hourly_limit} new submissions an hour. Try again later.")
     repair_registry.add_attempt(db, record)
     return record.attempt_id
 
@@ -98,6 +112,7 @@ class RepairService:
         request: RolloutRequest,
         *,
         cancelled: Callable[[], bool] = lambda: False,
+        tokens_used: Callable[[], int | None] = lambda: None,
     ) -> list[AttemptRecord]:
         """Run an agent's attempts, storing each as it ends. None of them is verified yet."""
         task = self._catalog.resolve(revision_id)
@@ -106,6 +121,7 @@ class RepairService:
         return run_rollout(
             self._sandboxes, task, policy, request,
             record=lambda attempt: repair_registry.add_attempt(db, attempt), cancelled=cancelled,
+            tokens_used=tokens_used,
         )
 
     def verify(

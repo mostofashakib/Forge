@@ -1,0 +1,33 @@
+{
+  "name": "sorted_positions",
+  "family": "positional-index",
+  "difficulty": 4,
+  "seed": 13,
+  "objective": "Lookups by position go wrong in sortedcontainers after items are removed from a large container. The item returned for a position is not the item that is there. Every way to remove an item must leave positions right, in every container the package offers, with and without a key function. Do not make removal rebuild a whole container. Everything else must keep working as it does now. Change only Python files under src/sortedcontainers. The reported case is in tests/test_reported.py, and it is one example of the problem. Run it with: PYTHONPATH=src python -m unittest discover -s tests",
+  "editable": {
+    "paths": [
+      "src/sortedcontainers/"
+    ],
+    "suffixes": [
+      ".py"
+    ]
+  },
+  "feedback_command": [
+    "python",
+    "-m",
+    "unittest",
+    "discover",
+    "-s",
+    "tests"
+  ],
+  "step_budget": 20,
+  "max_attempts": 3,
+  "source": {
+    "repository": "https://github.com/grantjenks/python-sortedcontainers",
+    "commit": "3ac358631f58c1347f1d6d2d92784117db0f38ed",
+    "license": "Apache-2.0",
+    "lock_file": "requirements.lock"
+  },
+  "setup_revision": "seeded-fault-1",
+  "command_timeout_s": 30
+}

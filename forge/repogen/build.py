@@ -7,19 +7,24 @@ the stable set tasks may rely on. Any failure drops the repo with its reason.
 """
 from __future__ import annotations
 
-import subprocess
 import uuid
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import Protocol
 
+from forge.envgen.container_specs import cli_container
 from forge.envgen.docker_cli import DockerCLI
 from forge.envgen.docker_images import REPO_IMAGE_PREFIX
 from forge.repogen.toolchains import Toolchain, detect_toolchain
+from forge.sandbox.docker_commands import remove_container, run_bounded
 
 BASELINE_RUNS = 2
 _LOG_CHARS = 4000
+_MAX_REPORT_BYTES = 50_000_000
+# How long a baseline container outlives its command when nobody removes it.
+_LEASE_SLACK_S = 60
 _FAKETIME_LIB = "/usr/local/lib/libfaketime.so.1"
 
 
@@ -96,36 +101,48 @@ def build_repo_environment(
         return RepoBuildResult("dropped", "baseline could not run", toolchain=toolchain.name, log=str(exc)[-_LOG_CHARS:])
 
     stable = sorted(test for test, passed in runs[0].items() if passed and all(r.get(test) for r in runs[1:]))
-    common = dict(toolchain=toolchain.name, test_command=test_command, stable_tests=stable)
+    result = partial(RepoBuildResult, toolchain=toolchain.name, test_command=test_command, stable_tests=stable)
     if len(stable) < min_stable_tests:
         docker.discard("rmi", "-f", tag)
-        return RepoBuildResult("dropped", f"{len(stable)} stable tests, need {min_stable_tests}", **common)
-    return RepoBuildResult("ready", image_tag=tag, **common)
+        return result("dropped", f"{len(stable)} stable tests, need {min_stable_tests}")
+    return result("ready", image_tag=tag)
+
+
+def baseline_container(env_name: str, *, image: str, name: str, lifetime_s: int) -> dict:
+    """An episode's container that ends and removes itself, so a worker that dies leaves nothing behind."""
+    episode = cli_container(env_name, image=image, name=name, labels={"forge.role": "baseline"})
+    del episode["restart_policy"]  # Docker refuses one on a container that removes itself.
+    return {**episode, "command": ["sleep", str(lifetime_s)], "auto_remove": True}
 
 
 class DockerTestSandbox:
-    """Runs a command in a throwaway container with the CLI episode isolation."""
+    """Runs a command in a throwaway container with the CLI episode isolation.
+
+    It does not use the locked-down workspace policy in `forge.sandbox`. Tests
+    count as stable only if they pass where episodes run: as root, with a
+    writable /repo and a frozen clock.
+    """
 
     def __init__(self, env_name: str, docker_client) -> None:
         self._env_name = env_name
         self._docker = docker_client
 
     def run(self, image: str, command: str, timeout_s: float) -> str:
-        from forge.envgen.container_specs import cli_container
-
-        name = f"forge-repo-baseline-{uuid.uuid4().hex[:12]}"
-        container = self._docker.containers.run(**cli_container(
-            self._env_name, image=image, name=name, labels={"forge.role": "baseline"},
+        container = self._docker.containers.run(**baseline_container(
+            self._env_name, image=image, name=f"forge-repo-baseline-{uuid.uuid4().hex[:12]}",
+            lifetime_s=int(timeout_s) + _LEASE_SLACK_S,
         ))
         try:
-            proc = subprocess.run(
-                ["docker", "exec", container.id, "bash", "-c", command],
-                capture_output=True, text=True, timeout=timeout_s,
+            done = run_bounded(
+                ["docker", "exec", container.id, "bash", "-c", command], None, timeout_s, _MAX_REPORT_BYTES,
             )
-        except subprocess.TimeoutExpired as exc:
-            raise RuntimeError(f"tests timed out after {timeout_s}s") from exc
         finally:
-            container.remove(force=True)
-        if not proc.stdout.strip():
-            raise RuntimeError(f"the test run wrote no report: {proc.stderr.strip()[-500:]}")
-        return proc.stdout
+            remove_container(self._docker, container.id)
+        if done.expired:
+            raise RuntimeError(f"tests timed out after {timeout_s}s")
+        if done.overflowed:
+            raise RuntimeError(f"the test run wrote more than {_MAX_REPORT_BYTES} bytes")
+        report = done.stdout.decode(errors="replace")
+        if not report.strip():
+            raise RuntimeError(f"the test run wrote no report: {done.stderr.decode(errors='replace').strip()[-500:]}")
+        return report

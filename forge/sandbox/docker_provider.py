@@ -7,17 +7,13 @@ root owns the workspace, so the candidate cannot change what is being checked.
 """
 from __future__ import annotations
 
-import subprocess
-import threading
-import time
-from dataclasses import dataclass
-
 import docker
-from docker.errors import APIError, DockerException, NotFound
+from docker.errors import DockerException
 
 from forge.contracts.sandbox import SCRATCH, WORKSPACE, CommandResult, SandboxCommand, SandboxFacts, SandboxPolicy
 from forge.envgen.container_specs import HARDENED
 from forge.envgen.docker_images import pull_image
+from forge.sandbox.docker_commands import remove_container, run_bounded
 from forge.sandbox.errors import (
     IsolationUnsupported,
     SandboxUnavailable,
@@ -130,7 +126,7 @@ class DockerProvider:
         self._transfer(sandbox_id, _RUN_USER, ["sh", "-c", f'mkdir "$0" && {_UNPACK}', target], archive, max_bytes=_MB)
 
     def _transfer(self, sandbox_id: str, user: str, argv: list[str], stdin: bytes | None, *, max_bytes: int) -> bytes:
-        done = _run_bounded(_exec(sandbox_id, user, "/", argv), stdin, _TRANSFER_TIMEOUT_S, max_bytes)
+        done = run_bounded(_exec(sandbox_id, user, "/", argv), stdin, _TRANSFER_TIMEOUT_S, max_bytes)
         if done.exit_code != 0:
             why = "it did not finish in time" if done.expired else "it is too large" if done.overflowed else done.stderr[:300].decode(errors="replace")
             raise SandboxUnavailable(f"moving files to or from the sandbox failed: {why}")
@@ -140,7 +136,7 @@ class DockerProvider:
         # `timeout` stops the command inside the container. Docker only stops its own client.
         argv = ["timeout", "-k", "1", str(command.timeout_s), *command.argv]
         limit = self._policies[sandbox_id].output_bytes
-        done = _run_bounded(_exec(sandbox_id, _RUN_USER, command.cwd, argv), None, command.timeout_s + _GRACE_S, limit)
+        done = run_bounded(_exec(sandbox_id, _RUN_USER, command.cwd, argv), None, command.timeout_s + _GRACE_S, limit)
         if done.expired:
             raise TransientSandboxError(f"the sandbox did not answer {_GRACE_S:.0f}s after the command's deadline")
         if done.overflowed:
@@ -151,16 +147,7 @@ class DockerProvider:
         return CommandResult("exited", done.exit_code, done.stdout.decode(errors="replace"), done.stderr.decode(errors="replace"))
 
     def destroy(self, sandbox_id: str) -> None:
-        try:
-            self._client.containers.get(sandbox_id).remove(force=True)
-        except NotFound:
-            pass
-        except APIError as exc:
-            # 409: Docker is already removing it.
-            if exc.status_code != 409:
-                raise TransientSandboxError(f"could not remove container {sandbox_id[:12]}: {exc}") from exc
-        except DockerException as exc:
-            raise TransientSandboxError(f"could not remove container {sandbox_id[:12]}: {exc}") from exc
+        remove_container(self._client, sandbox_id)
         self._policies.pop(sandbox_id, None)
 
     def expired(self, now: float) -> list[str]:
@@ -170,57 +157,3 @@ class DockerProvider:
 
 def _exec(sandbox_id: str, user: str, cwd: str, argv: list[str]) -> list[str]:
     return ["docker", "exec", "-i", "-u", user, "-w", cwd, sandbox_id, *argv]
-
-
-@dataclass(frozen=True)
-class _Finished:
-    exit_code: int | None
-    stdout: bytes
-    stderr: bytes
-    duration_s: float
-    expired: bool
-    overflowed: bool
-
-
-def _run_bounded(argv: list[str], stdin: bytes | None, deadline_s: float, max_bytes: int) -> _Finished:
-    """Run a local command, keeping at most `max_bytes` of each stream. It is killed past either bound."""
-    started = time.monotonic()
-    process = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    kept: dict[str, bytes] = {}
-    overflowed = threading.Event()
-
-    def drain(name: str, stream) -> None:
-        content = stream.read(max_bytes + 1)
-        kept[name] = content[:max_bytes]
-        if len(content) > max_bytes:
-            overflowed.set()
-            process.kill()
-
-    def feed() -> None:
-        try:
-            with process.stdin as pipe:
-                pipe.write(stdin or b"")
-        except BrokenPipeError:
-            pass  # The command ended without reading. Its exit code says why.
-
-    workers = [
-        threading.Thread(target=drain, args=("stdout", process.stdout), daemon=True),
-        threading.Thread(target=drain, args=("stderr", process.stderr), daemon=True),
-        threading.Thread(target=feed, daemon=True),
-    ]
-    for worker in workers:
-        worker.start()
-    expired = False
-    try:
-        process.wait(deadline_s)
-    except subprocess.TimeoutExpired:
-        expired = True
-        process.kill()
-        process.wait()
-    for worker in workers:
-        worker.join()
-    process.stdout.close()
-    process.stderr.close()
-    return _Finished(
-        process.returncode, kept["stdout"], kept["stderr"], time.monotonic() - started, expired, overflowed.is_set(),
-    )

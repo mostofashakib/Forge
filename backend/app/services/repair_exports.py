@@ -90,10 +90,14 @@ def _use(db: Session, admissions: Sequence[Admission]) -> dict:
     known = [use.cost_usd for use in uses if use.cost_usd is not None]
     unknown = len(uses) - len(known)
     cost = None if unknown else math.fsum(known)
+    counted = [a.judged.attempt.use.tokens if a.judged.attempt.use else None for a in admissions]
+    tokens = None if None in counted else sum(count or 0 for count in counted)
     duration = sum(use.duration_s for use in uses)
     return {
         "duration_s": duration,
         "duration_s_per_accepted": duration / accepted if accepted else None,
+        "tokens": tokens,
+        "tokens_per_accepted": tokens / accepted if accepted and tokens is not None else None,
         "cost_usd": cost,
         "cost_per_accepted_usd": cost / accepted if accepted and cost is not None else None,
         "records_with_unknown_cost": unknown,

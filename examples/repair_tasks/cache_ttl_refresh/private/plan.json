@@ -1,0 +1,218 @@
+{
+  "split": "train",
+  "image": "python:3.12-slim@sha256:f77ac9e44ae96ef2c90b8053ea08c31f8be030f824196b0ae4db6d462c84e51f",
+  "resources": {
+    "cpus": 1.0,
+    "memory_mb": 1024,
+    "disk_mb": 3072,
+    "pids": 64,
+    "lifetime_s": 3600,
+    "output_bytes": 65536
+  },
+  "limits": {
+    "max_files": 40,
+    "max_file_bytes": 131072,
+    "max_total_bytes": 524288
+  },
+  "step_timeout_s": 10,
+  "env": {
+    "PYTHONPATH": "/workspace/src"
+  },
+  "solutions": {
+    "reference": "pass",
+    "alternative": "pass",
+    "count_live_only": "fail",
+    "keep_old_deadline": "fail",
+    "delete_first": "fail",
+    "refresh_all": "fail"
+  },
+  "checks": [
+    {
+      "id": "t1",
+      "kind": "target",
+      "description": "currsize drops when the item behind a refreshed one expires",
+      "steps": [
+        {
+          "argv": [
+            "python",
+            "-c",
+            "import json\nfrom cachetools import TTLCache\nclass Clock:\n    now = 0\n    def __call__(self):\n        return self.now\nclock = Clock()\n\nc = TTLCache(20, 10, clock, getsizeof=lambda v: v)\nc[\"a\"] = 4; c[\"b\"] = 5; c[\"c\"] = 6\nclock.now = 4\nc[\"a\"] = 7\nclock.now = 11\nprint(json.dumps([len(c), c.currsize, sorted(c.items())]))\n"
+          ],
+          "stdout_json": [
+            1,
+            7,
+            [
+              [
+                "a",
+                7
+              ]
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t2",
+      "kind": "target",
+      "description": "an expired item gives up its room before a live one does",
+      "steps": [
+        {
+          "argv": [
+            "python",
+            "-c",
+            "import json\nfrom cachetools import TTLCache\nclass Clock:\n    now = 0\n    def __call__(self):\n        return self.now\nclock = Clock()\n\nc = TTLCache(2, 10, clock)\nc[\"a\"] = 1; c[\"b\"] = 2\nclock.now = 5\nc[\"a\"] = 3\nclock.now = 6\nc[\"b\"]\nclock.now = 12\nc[\"c\"] = 4\nprint(json.dumps([c.get(\"a\"), c.get(\"b\"), c.get(\"c\")]))\n"
+          ],
+          "stdout_json": [
+            3,
+            null,
+            4
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t3",
+      "kind": "target",
+      "description": "expire() returns the items in the order their time ran out",
+      "steps": [
+        {
+          "argv": [
+            "python",
+            "-c",
+            "import json\nfrom cachetools import TTLCache\nclass Clock:\n    now = 0\n    def __call__(self):\n        return self.now\nclock = Clock()\n\nc = TTLCache(9, 10, clock)\nfor i, key in enumerate(\"abcd\"):\n    clock.now = i\n    c[key] = i\nclock.now = 6\nc[\"b\"] = 60\nclock.now = 7\nc[\"a\"] = 70\nclock.now = 13\nfirst = c.expire()\nclock.now = 16\nsecond = c.expire()\nclock.now = 30\nprint(json.dumps([first, second, c.expire(), len(c)]))\n"
+          ],
+          "stdout_json": [
+            [
+              [
+                "c",
+                2
+              ],
+              [
+                "d",
+                3
+              ]
+            ],
+            [
+              [
+                "b",
+                60
+              ]
+            ],
+            [
+              [
+                "a",
+                70
+              ]
+            ],
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "r1",
+      "kind": "regression",
+      "description": "setting a key again restarts its time",
+      "steps": [
+        {
+          "argv": [
+            "python",
+            "-c",
+            "import json\nfrom cachetools import TTLCache\nclass Clock:\n    now = 0\n    def __call__(self):\n        return self.now\nclock = Clock()\n\nc = TTLCache(9, 10, clock)\nc[\"a\"] = 1\nclock.now = 9\nc[\"a\"] = 2\nseen = []\nfor now in (10, 18, 19):\n    clock.now = now\n    seen.append(c.get(\"a\"))\nprint(json.dumps(seen))\n"
+          ],
+          "stdout_json": [
+            2,
+            2,
+            null
+          ]
+        }
+      ]
+    },
+    {
+      "id": "r2",
+      "kind": "regression",
+      "description": "a refused value leaves the old one in place",
+      "steps": [
+        {
+          "argv": [
+            "python",
+            "-c",
+            "import json\nfrom cachetools import TTLCache\nclass Clock:\n    now = 0\n    def __call__(self):\n        return self.now\nclock = Clock()\n\nc = TTLCache(5, 10, clock, getsizeof=lambda v: v)\nc[\"a\"] = 2\ntry:\n    c[\"a\"] = 6\n    refused = False\nexcept ValueError:\n    refused = True\nprint(json.dumps([refused, c.get(\"a\"), c.currsize]))\n"
+          ],
+          "stdout_json": [
+            true,
+            2,
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "id": "r3",
+      "kind": "regression",
+      "description": "refreshing one key does not extend another",
+      "steps": [
+        {
+          "argv": [
+            "python",
+            "-c",
+            "import json\nfrom cachetools import TTLCache\nclass Clock:\n    now = 0\n    def __call__(self):\n        return self.now\nclock = Clock()\n\nc = TTLCache(9, 10, clock)\nc[\"a\"] = 1; c[\"b\"] = 2\nclock.now = 5\nc[\"a\"] = 3\nclock.now = 11\nprint(json.dumps([\"a\" in c, \"b\" in c, list(c)]))\n"
+          ],
+          "stdout_json": [
+            true,
+            false,
+            [
+              "a"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "r4",
+      "kind": "regression",
+      "description": "a clock that steps back does not leave items behind",
+      "steps": [
+        {
+          "argv": [
+            "python",
+            "-c",
+            "import json\nfrom cachetools import TTLCache\nclass Clock:\n    now = 0\n    def __call__(self):\n        return self.now\nclock = Clock()\n\nc = TTLCache(9, 10, clock)\nclock.now = 20\nc[\"a\"] = 1\nclock.now = 15\nc[\"b\"] = 2\nclock.now = 31\nprint(json.dumps([len(c), sorted(c.expire())]))\n"
+          ],
+          "stdout_json": [
+            0,
+            []
+          ]
+        }
+      ]
+    },
+    {
+      "id": "r5",
+      "kind": "regression",
+      "description": "eviction follows use, not age",
+      "steps": [
+        {
+          "argv": [
+            "python",
+            "-c",
+            "import json\nfrom cachetools import TTLCache\nclass Clock:\n    now = 0\n    def __call__(self):\n        return self.now\nclock = Clock()\n\nc = TTLCache(3, 10, clock)\nc[\"a\"] = 1; c[\"b\"] = 2; c[\"c\"] = 3\nc[\"a\"]; c[\"b\"] = 5\nprint(json.dumps([c.popitem(), c.popitem(), c.popitem()]))\n"
+          ],
+          "stdout_json": [
+            [
+              "c",
+              3
+            ],
+            [
+              "a",
+              1
+            ],
+            [
+              "b",
+              5
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}

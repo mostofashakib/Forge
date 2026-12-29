@@ -1,0 +1,33 @@
+{
+  "name": "cache_ttl_refresh",
+  "family": "expiry-order",
+  "difficulty": 3,
+  "seed": 12,
+  "objective": "TTLCache keeps items past their time to live. It happens after a key that is already cached is set again. Setting a key again gives it a full new time to live. An item whose time is up must not count in len() or currsize, must not take room from live items, and must be returned by the next call to expire(). Everything else must keep working as it does now. Change only Python files under src/cachetools. The reported case is in tests/test_reported.py, and it is one example of the problem. Run it with: PYTHONPATH=src python -m unittest discover -s tests",
+  "editable": {
+    "paths": [
+      "src/cachetools/"
+    ],
+    "suffixes": [
+      ".py"
+    ]
+  },
+  "feedback_command": [
+    "python",
+    "-m",
+    "unittest",
+    "discover",
+    "-s",
+    "tests"
+  ],
+  "step_budget": 20,
+  "max_attempts": 3,
+  "source": {
+    "repository": "https://github.com/tkem/cachetools",
+    "commit": "e1d6511a04d61a819c61691965b5bbdc7511418c",
+    "license": "MIT",
+    "lock_file": "requirements.lock"
+  },
+  "setup_revision": "seeded-fault-1",
+  "command_timeout_s": 30
+}

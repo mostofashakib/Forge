@@ -50,20 +50,23 @@ def run_rollout(
     *,
     record: Callable[[AttemptRecord], None],
     cancelled: Callable[[], bool] = lambda: False,
+    tokens_used: Callable[[], int | None] = lambda: None,
 ) -> list[AttemptRecord]:
     """Attempts until the public tests pass, the limit is reached, or one leaves nothing to continue from.
 
     `record` receives every attempt, including one cut short by an outage or
-    a cancellation. The outage or cancellation is then raised.
+    a cancellation. The outage or cancellation is then raised. `tokens_used`
+    is the policy's running total, or None when nobody counts.
     """
     attempts: list[AttemptRecord] = []
     history: list[Turn] = []
     while len(attempts) < task.spec.max_attempts:
         attempt = _Attempt(task, request, attempts[-1] if attempts else None)
+        tokens_before = tokens_used()
         try:
             history += attempt.run(sandboxes, policy, history, cancelled)
         finally:
-            attempts.append(attempt.record())
+            attempts.append(attempt.record(_difference(tokens_before, tokens_used())))
             record(attempts[-1])
             _log(attempts[-1], attempt.duration_s)
         if attempts[-1].feedback is None or attempts[-1].feedback.passed:
@@ -111,7 +114,7 @@ class _Attempt:
         self._termination, self._error = taken.termination, taken.error
         return [*taken.turns, _feedback_turn(self._feedback)]
 
-    def record(self) -> AttemptRecord:
+    def record(self, tokens: int | None) -> AttemptRecord:
         task = self._task
         return AttemptRecord(
             attempt_id=self._attempt_id,
@@ -136,8 +139,8 @@ class _Attempt:
             termination=self._termination,
             error=self._error,
             sandbox=self._sandbox,
-            # The agent adapters do not report tokens or price, so both are unknown.
-            use=ResourceUse(duration_s=self.duration_s),
+            # Nothing here knows what a token or a sandbox second costs, so the price is unknown.
+            use=ResourceUse(duration_s=self.duration_s, tokens=tokens),
         )
 
     @property
@@ -165,7 +168,12 @@ class _Attempt:
 
     def _collect(self, box: OpenSandbox) -> None:
         """The complete difference from the baseline, taken before anything else runs in the sandbox."""
-        tree = unpack_tree(box.read_workspace(_COLLECT_BYTES), max_bytes=_COLLECT_BYTES)
+        try:
+            archive = box.read_workspace(_COLLECT_BYTES)
+        except WorkspaceUnreadable:
+            self._require_answer(box)
+            raise
+        tree = unpack_tree(archive, max_bytes=_COLLECT_BYTES)
         self._changes, self._checkpoint = change_set(self._task.baseline, tree), tree_digest(tree)
 
     def _public_tests(self, box: OpenSandbox) -> Feedback:
@@ -174,9 +182,19 @@ class _Attempt:
 
     def _run(self, box: OpenSandbox, argv: tuple[str, ...]) -> CommandResult:
         result = box.run(SandboxCommand(argv=argv, timeout_s=self._task.spec.command_timeout_s))
-        if result.ended != "exited" and not box.answers():
-            raise SandboxUnavailable(f"the sandbox stopped answering after a command {result.ended}")
+        if result.ended != "exited" or result.exit_code != 0:
+            self._require_answer(box)
         return result
+
+    def _require_answer(self, box: OpenSandbox) -> None:
+        """A sandbox that is gone fails every command. That is an outage, so the agent never sees it as its own."""
+        if not box.answers():
+            lease = self._task.plan.resources.lifetime_s
+            raise SandboxUnavailable(f"the sandbox no longer answers. Its lease is {lease}s from creation")
+
+
+def _difference(before: int | None, after: int | None) -> int | None:
+    return None if before is None or after is None else after - before
 
 
 def _shown(result: CommandResult) -> StepResult:

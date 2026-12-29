@@ -102,6 +102,11 @@ class AgentPolicy:
         self._agent = agent
         self._names = frozenset(tool.name for tool in tools)
 
+    def tokens_used(self) -> int | None:
+        """Tokens over the policy's whole life, or None when the agent does not count them."""
+        tokens = getattr(self._agent, "tokens", None)
+        return tokens.total if tokens else None
+
     def next_step(self, history: Sequence[Turn]) -> GoldenStep | Submit:
         action = dict(self._agent.act({"history": [_seen(turn) for turn in history]}, self._names))
         name = action.pop("type", None)

@@ -54,7 +54,7 @@ def rollout(
         policy = shell_policy(agent, public_task(task_catalog().resolve(revision)))
         service = service_from_env()
         request = RolloutRequest(rollout_id or f"roll-{uuid.uuid4().hex[:12]}", agent)
-        attempts = service.rollout(db, revision, policy, request)
+        attempts = service.rollout(db, revision, policy, request, tokens_used=policy.tokens_used)
         reports = [service.verify(db, attempt.attempt_id) for attempt in attempts if attempt.changes is not None]
     if not reports:
         typer.echo(f"Error: the attempt left nothing to check: {attempts[-1].error}", err=True)

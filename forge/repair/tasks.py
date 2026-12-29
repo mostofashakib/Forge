@@ -27,6 +27,7 @@ from forge.repair.trees import FileEntry, Tree, read_directory, tree_digest
 from forge.runtime.canonical import canonical_hash
 
 APPROVAL_FILE = "approval.json"
+Outcome = Literal["pass", "fail"]
 _REVISION = re.compile(r"^([a-z][a-z0-9_]*)@([0-9a-f]{12})$")
 
 
@@ -76,7 +77,7 @@ class VerificationPlan(_File):
     step_timeout_s: float = Field(gt=0)
     env: dict[str, str] = Field(default_factory=dict)
     # Checked-in solutions and whether the checks must pass or fail them.
-    solutions: dict[str, Literal["pass", "fail"]]
+    solutions: dict[str, Outcome]
     checks: tuple[CheckSpec, ...] = Field(min_length=1)
 
     @model_validator(mode="after")
@@ -93,7 +94,7 @@ class QualificationRun(_File):
     """How the plan judged one checked-in solution before approval."""
 
     solution: str
-    expected: Literal["pass", "fail"]
+    expected: Outcome
     decision: str
     failed_checks: tuple[str, ...]
     reasons: tuple[str, ...]
