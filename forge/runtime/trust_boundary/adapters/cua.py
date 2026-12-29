@@ -103,13 +103,4 @@ class CUAAdapter(BaseVerifierGroupAdapter):
                 evidence=f"State '{key}': expected {expected_val!r}, got {actual!r}",
             ))
 
-        # Default fallback check if spec is empty
-        if not checks:
-            checks.append(CheckResult(
-                name="cua:basic_completion",
-                passed=True,
-                score=1.0,
-                evidence="CUA interaction finished with clean state",
-            ))
-
-        return checks
+        return self.or_no_evidence(checks)

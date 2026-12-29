@@ -60,3 +60,22 @@ def test_an_empty_check_list_cannot_certify():
 def test_a_private_test_that_asserts_nothing_fails():
     suite = InitialTestSuite(suite_id="s", tests=[InitialTest(id="t", name="t", test_code="assert True")])
     assert not suite.execute_isolated({}, None)[0].passed
+
+
+@pytest.mark.parametrize("group", list(VerifierGroup))
+def test_no_group_certifies_an_episode_it_could_not_check(group):
+    report = VerifierTrustBoundary().evaluate({}, None, {"metadata": {}}, spec=GroupVerificationSpec(group=group))
+    assert not report.passed
+    assert len([check for check in report.checks if check.name.endswith(":no_evidence")]) == 1
+
+
+def test_a_group_declared_on_the_task_itself_reaches_its_own_adapter():
+    declared = {"verifier_group": "code", "metadata": {"rules": {"exit_code": 0}}}
+    assert VerifierTrustBoundary().resolve_group_spec(declared).group is VerifierGroup.CODE
+    report = VerifierTrustBoundary().evaluate({"exit_code": 1}, None, declared)
+    assert not report.passed
+
+
+def test_a_group_spec_declared_on_the_task_itself_is_used():
+    spec = {"group": "data", "expected_state": {"done": True}}
+    assert VerifierTrustBoundary().resolve_group_spec({"group_spec": spec}).expected_state == {"done": True}
