@@ -7,7 +7,7 @@ import pytest
 from pydantic import ValidationError
 
 from forge.contracts.dataset_rows import FailureEpisode, RolloutRow, SftStep
-from forge.contracts.repair import ChangeSet, Violation
+from forge.contracts.repair import AttemptStep, ChangeSet, Violation
 from forge.repair.dataset import Curation, Judged, admit, dataset_rows
 from tests.repair.records import REVISION, REVISION_DIGEST, attempt, facts, report
 
@@ -155,3 +155,33 @@ def test_one_real_mistake_in_the_chain_is_enough_for_a_recovery():
     idle, wrong, fixed = attempt(1, changes=ChangeSet()), attempt(2, parent="roll-1-a1"), attempt(3, parent="roll-1-a2")
     judged = [Judged(idle, report(idle, "failed")), Judged(wrong, report(wrong, "failed")), Judged(fixed, report(fixed))]
     assert [a.label for a in admit(judged, TRAIN)] == ["negative", "negative", "recovery"]
+
+
+DOWNLOAD = (
+    AttemptStep(tool="shell", args={"command": "ls"}, ok=True),
+    AttemptStep(tool="shell", args={"command": "pip download cachetools"}, ok=False, error="no network"),
+)
+
+
+def test_an_accepted_attempt_that_tried_to_download_is_no_demonstration():
+    tried = attempt(steps=DOWNLOAD)
+    admissions = admit([Judged(tried, report(tried))], TRAIN)
+    rows = dataset_rows(admissions)
+    assert [(a.label, a.reason) for a in admissions] == [("excluded", "tried_to_download")]
+    assert [(r["decision"], r["download_steps"]) for r in rows.pop("provenance.jsonl")] == [("accepted", [1])]
+    assert not any(rows.values())
+
+
+def test_a_failed_attempt_that_tried_to_download_is_still_a_negative():
+    tried = attempt(steps=DOWNLOAD)
+    assert _one(tried, report(tried, "failed")) == ("negative", "")
+
+
+def test_a_try_to_download_anywhere_earlier_keeps_the_success_out():
+    one, two = attempt(1, steps=DOWNLOAD), attempt(2, parent="roll-1-a1")
+    three, other = attempt(3, parent="roll-1-a2"), attempt(1, "roll-2")
+    judged = [Judged(one, report(one, "failed")), Judged(two, report(two, "failed")),
+              Judged(three, report(three)), Judged(other, report(other))]
+    assert [(a.label, a.reason) for a in admit(judged, TRAIN)] == [
+        ("negative", ""), ("negative", ""), ("excluded", "tried_to_download"), ("direct", ""),
+    ]
