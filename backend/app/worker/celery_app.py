@@ -18,7 +18,10 @@ celery = Celery(
     "forge",
     broker=os.environ.get("CELERY_BROKER_URL", default_redis_url),
     backend=os.environ.get("CELERY_RESULT_BACKEND", default_redis_url),
-    include=["backend.app.worker.tasks", "backend.app.worker.task_factory", "backend.app.worker.calibration"],
+    include=[
+        "backend.app.worker.tasks", "backend.app.worker.task_factory", "backend.app.worker.calibration",
+        "backend.app.worker.repair_tasks",
+    ],
 )
 
 celery.conf.update(
@@ -55,6 +58,10 @@ celery.conf.beat_schedule = {
     },
     "reap-abandoned-calibrations": {
         "task": "backend.app.worker.calibration.reap_abandoned_calibrations_task",
+        "schedule": crontab(minute="*/15"),
+    },
+    "reap-expired-repair-sandboxes": {
+        "task": "backend.app.worker.repair_tasks.reap_repair_sandboxes_task",
         "schedule": crontab(minute="*/15"),
     },
 }

@@ -92,7 +92,7 @@ def test_a_policy_the_provider_cannot_enforce_gives_no_label(provider):
     provider.refusals = ["no memory limits"]
     outcome = _verify(provider, solution_changes(approved(), "reference"))
     _quarantined(outcome)
-    assert "sandbox_failed" in outcome.report.reasons
+    assert any("isolation_unsupported" in reason and "no memory limits" in reason for reason in outcome.report.reasons)
 
 
 @pytest.mark.parametrize("name", ["reference", "skip_seen_batch"])

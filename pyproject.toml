@@ -44,6 +44,7 @@ dev = [
     "pytest-cov>=4.1.0",
     "pytest-asyncio>=0.24.0",
     "respx>=0.20.0",
+    "daytona>=2.20,<3",
 ]
 
 [project.optional-dependencies]
@@ -52,6 +53,10 @@ dev = [
     "pytest-cov>=4.1.0",
     "pytest-asyncio>=0.24.0",
     "respx>=0.20.0",
+]
+# Repair sandboxes on Daytona (FORGE_REPAIR_SANDBOX=daytona).
+daytona = [
+    "daytona>=2.20,<3",
 ]
 training = [
     "datasets>=3.0.0",

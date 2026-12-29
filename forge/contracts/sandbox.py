@@ -7,7 +7,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
-from typing import Any, Literal, Protocol, runtime_checkable
+from typing import Annotated, Any, Literal, Protocol, runtime_checkable
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -92,16 +92,13 @@ WORKSPACE = "/workspace"
 SCRATCH = "/scratch"
 
 
-class SandboxPolicy(BaseModel):
-    """What a workspace sandbox must enforce. A provider that cannot enforce all of it refuses."""
+# Name and digest, as in python:3.12-slim@sha256:<64 hex digits>. A tag alone can move.
+ImageRef = Annotated[str, Field(pattern=r"@sha256:[0-9a-f]{64}$")]
 
+
+class SandboxResources(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    role: Literal["agent", "verifier"]
-    # Name and digest, as in python:3.12-slim@sha256:<64 hex digits>. A tag alone can move.
-    image: str = Field(pattern=r"@sha256:[0-9a-f]{64}$")
-    # Whether commands may change the workspace. A verifier's candidate may not.
-    workspace_writable: bool
     cpus: float = Field(gt=0)
     memory_mb: int = Field(gt=0)
     disk_mb: int = Field(gt=0)
@@ -109,6 +106,15 @@ class SandboxPolicy(BaseModel):
     # The sandbox ends itself after this long, even when Forge has crashed.
     lifetime_s: int = Field(gt=0)
     output_bytes: int = Field(gt=0)
+
+
+class SandboxPolicy(SandboxResources):
+    """What a workspace sandbox must enforce. A provider that cannot enforce all of it refuses."""
+
+    role: Literal["agent", "verifier"]
+    image: ImageRef
+    # Whether commands may change the workspace. A verifier's candidate may not.
+    workspace_writable: bool
     network: Literal["none"] = "none"
     env: dict[str, str] = Field(default_factory=dict)
 

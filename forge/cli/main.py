@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 import typer
 
-from forge.cli import replay_render
+from forge.cli import repair, replay_render
 from forge.contracts.episode import read_trajectory_steps
 
 app = typer.Typer(
@@ -13,6 +13,7 @@ app = typer.Typer(
     help="Forge RL Environment Platform — compile, validate, run, and export environments.",
     no_args_is_help=True,
 )
+app.add_typer(repair.app, name="repair")
 
 
 @app.command()

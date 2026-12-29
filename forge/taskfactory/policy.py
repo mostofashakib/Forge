@@ -129,13 +129,16 @@ def target_problem(agent_id: str, env: Mapping[str, str] | None = None) -> str |
 
 def agent_policy(agent_id: str, task: SyntheticTask, profile: EnvironmentProfile) -> AgentPolicy:
     """A policy for one task, driving the agent `agent_id` names, such as ollama:qwen3.8:27b."""
-    tools = action_tools(profile)
-    agent = make_agent(
-        agent_id,
-        task=Task(id=task.id, objective=task.objective),
-        tool_specs=tools,
-        prompt_template=ForgeAgentPromptTemplate(),
-    )
+    return _tool_policy(agent_id, Task(id=task.id, objective=task.objective), action_tools(profile))
+
+
+def shell_policy(agent_id: str, task: Task) -> AgentPolicy:
+    """A policy for a task whose only tools are a shell and `submit`."""
+    return _tool_policy(agent_id, task, [*_CLI_TOOLS, _SUBMIT_TOOL])
+
+
+def _tool_policy(agent_id: str, task: Task, tools: list[ToolSpec]) -> AgentPolicy:
+    agent = make_agent(agent_id, task=task, tool_specs=tools, prompt_template=ForgeAgentPromptTemplate())
     return AgentPolicy(agent, tools)
 
 

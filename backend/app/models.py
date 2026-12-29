@@ -339,3 +339,36 @@ class RepoEnvironment(Base):
     stable_tests: Mapped[str | None] = mapped_column(Text, nullable=True)
     log: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+
+class RepairAttempt(Base):
+    """One recorded or submitted repair attempt. Rows are added and never changed."""
+
+    __tablename__ = "repair_attempts"
+    __table_args__ = (UniqueConstraint("rollout_id", "sequence"),)
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    rollout_id: Mapped[str] = mapped_column(String, index=True)
+    sequence: Mapped[int] = mapped_column(Integer)
+    revision_id: Mapped[str] = mapped_column(String, index=True)
+    record_json: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+
+class RepairReport(Base):
+    """One verification of an attempt. Checking again adds a row, so earlier results stay."""
+
+    __tablename__ = "repair_reports"
+    # A second delivery of the same verification cannot store a second verdict.
+    __table_args__ = (UniqueConstraint("operation_key", "try_number"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    report_id: Mapped[str] = mapped_column(String, unique=True)
+    attempt_id: Mapped[str] = mapped_column(String, ForeignKey("repair_attempts.id"), index=True)
+    operation_key: Mapped[str] = mapped_column(String)
+    try_number: Mapped[int] = mapped_column(Integer)
+    decision: Mapped[str] = mapped_column(String)
+    report_json: Mapped[str] = mapped_column(Text)
+    # What the private checks observed. Restricted: no API route or export reads it.
+    evidence_json: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(timezone.utc))

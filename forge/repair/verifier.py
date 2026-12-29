@@ -24,7 +24,7 @@ from forge.repair.intake import scope_violations
 from forge.repair.tasks import RepairTask
 from forge.repair.trees import FileEntry, Tree, apply_changes, archive_tree, changes_digest, tree_digest, unpack_tree
 from forge.runtime.canonical import canonical_dumps, canonical_hash
-from forge.sandbox.errors import SandboxCancelled, SandboxFailure
+from forge.sandbox.errors import IsolationUnsupported, SandboxCancelled, SandboxFailure
 from forge.sandbox.lifecycle import OpenSandbox, SandboxLifecycle
 
 logger = logging.getLogger("forge.repair")
@@ -106,8 +106,11 @@ class RepairVerifier:
                 _run_plan(box, task, submission.changes, found)
         except SandboxCancelled:
             found.problems.append("cancelled")
+        except IsolationUnsupported as exc:
+            # The detail says what to change, so whoever reads the report sees it.
+            found.problems.append(f"{exc.code}:{exc.detail}")
         except SandboxFailure as exc:
-            found.problems.append(exc.reason)
+            found.problems.append(exc.code)
             log_event(logger, "repair.verifier_sandbox_failed", reason=str(exc), **correlation)
         except Exception:
             # A fault in the verifier must not become a label, whatever it is.

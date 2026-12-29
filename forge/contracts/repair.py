@@ -9,7 +9,7 @@ from __future__ import annotations
 import base64
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from forge.contracts.sandbox import SandboxFacts
 from forge.contracts.types import RewardBreakdown
@@ -36,6 +36,13 @@ class FileChange(_Frozen):
     kind: ChangeKind
     content_b64: str | None = None
     executable: bool = False
+
+    @model_validator(mode="after")
+    def _has_the_content_its_kind_needs(self) -> "FileChange":
+        if (self.content_b64 is None) != (self.kind == "deleted"):
+            raise ValueError("an added or modified file needs content, and a deleted one has none")
+        base64.b64decode(self.content_b64 or "", validate=True)
+        return self
 
     @classmethod
     def of(cls, path: str, kind: ChangeKind, content: bytes, executable: bool = False) -> "FileChange":
@@ -122,6 +129,17 @@ class AttemptRecord(_Frozen):
     error: str = ""
     sandbox: SandboxFacts | None = None
     use: ResourceUse | None = None
+
+
+class ExternalSubmission(_Frozen):
+    """Everything an outside caller may send. Checks, images, rewards, and claims of success are not on the list."""
+
+    revision_id: str
+    # The caller's own id. Sending it again with the same work is a retry, not a new attempt.
+    request_id: str = Field(pattern=r"^[A-Za-z0-9._-]{1,64}$")
+    # Who or what wrote the changes, as the caller tells it.
+    behavior_model: str = Field(pattern=r"^[A-Za-z0-9._:/@+-]{1,100}$")
+    changes: tuple[FileChange, ...] = Field(max_length=200)
 
 
 # -- Verdicts ---------------------------------------------------------------

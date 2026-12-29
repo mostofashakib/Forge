@@ -4,7 +4,7 @@ from __future__ import annotations
 import pytest
 
 from forge.repair.trees import apply_changes, tree_digest
-from forge.sandbox.errors import SandboxFailure
+from forge.sandbox.errors import SandboxCancelled, SandboxFailure
 from forge.taskfactory.policy import PolicyError, Submit
 from tests.repair.support import (
     DIRECT,
@@ -134,3 +134,11 @@ def test_unknown_costs_stay_unknown(provider):
     [attempt] = rollout(provider, *DIRECT)
     assert attempt.use.cost_usd is None and attempt.use.tokens is None
     assert attempt.use.duration_s > 0
+
+
+def test_cancelling_a_rollout_records_the_attempt_and_destroys_its_sandbox(provider):
+    seen = []
+    with pytest.raises(SandboxCancelled):
+        rollout(provider, *DIRECT, record=seen.append, cancelled=lambda: bool(provider.machines))
+    assert (seen[0].termination, seen[0].changes) == ("cancelled", None)
+    assert provider.machines == {}

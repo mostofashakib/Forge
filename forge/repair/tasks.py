@@ -19,7 +19,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from forge.contracts.repair import EditScope, SizeLimits
-from forge.contracts.sandbox import SandboxFacts, SandboxPolicy
+from forge.contracts.sandbox import ImageRef, SandboxFacts, SandboxPolicy, SandboxResources
 from forge.contracts.types import Task
 from forge.repair.checks import CheckSpec
 from forge.repair.decision import VERIFIER_VERSION
@@ -66,21 +66,12 @@ class RepairSpec(_File):
     setup_revision: str
 
 
-class Resources(_File):
-    cpus: float
-    memory_mb: int
-    disk_mb: int
-    pids: int
-    lifetime_s: int
-    output_bytes: int
-
-
 class VerificationPlan(_File):
     """The private half: how a submission is judged. It never enters a sandbox, a prompt, or an export."""
 
     split: Literal["train", "eval"]
-    image: str
-    resources: Resources
+    image: ImageRef
+    resources: SandboxResources
     limits: SizeLimits
     step_timeout_s: float = Field(gt=0)
     env: dict[str, str] = Field(default_factory=dict)

@@ -6,7 +6,7 @@ import shlex
 import shutil
 from pathlib import Path
 
-from forge.contracts.repair import ChangeSet, FileChange
+from forge.contracts.repair import ChangeSet, ExternalSubmission, FileChange
 from forge.repair.rollout import RolloutRequest, run_rollout
 from forge.repair.tasks import ApprovedTask, TaskCatalog
 from forge.repair.trees import change_set, read_directory
@@ -93,3 +93,8 @@ def rollout(provider, *choices, rollout_id: str = "roll-1", policy=None, record=
         SandboxLifecycle(provider, create_retries=0, sleep=lambda s: None), task,
         policy or ScriptedPolicy(*choices), request, record=record or (lambda attempt: None), **options,
     )
+
+
+def external(changes: ChangeSet, request_id: str = "req-1", **fields) -> ExternalSubmission:
+    values = {"revision_id": approved().revision_id, "request_id": request_id, "behavior_model": "external:test"}
+    return ExternalSubmission(**{**values, "changes": changes.changes, **fields})

@@ -6,19 +6,25 @@ import os
 from forge.contracts.sandbox import WorkspaceProvider
 
 VARIABLE = "FORGE_REPAIR_SANDBOX"
+PROVIDERS = ("docker", "daytona")
 
 
 class SandboxNotConfigured(RuntimeError):
     """No usable sandbox provider was chosen."""
 
 
+def chosen_provider() -> str:
+    choice = os.environ.get(VARIABLE, "").strip()
+    if choice not in PROVIDERS:
+        raise SandboxNotConfigured(f"set {VARIABLE} to one of {', '.join(PROVIDERS)}. It is {choice!r}.")
+    return choice
+
+
 def workspace_provider() -> WorkspaceProvider:
     """The configured provider. Each SDK is imported only when it is the one chosen."""
-    choice = os.environ.get(VARIABLE, "").strip()
+    choice = chosen_provider()
     if choice == "docker":
         from forge.sandbox.docker_provider import docker_provider_from_env
         return docker_provider_from_env()
-    if choice == "daytona":
-        from forge.sandbox.daytona_provider import daytona_provider_from_env
-        return daytona_provider_from_env()
-    raise SandboxNotConfigured(f"set {VARIABLE} to one of docker, daytona. It is {choice!r}.")
+    from forge.sandbox.daytona_provider import daytona_provider_from_env
+    return daytona_provider_from_env()

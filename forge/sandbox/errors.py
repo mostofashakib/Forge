@@ -4,11 +4,14 @@ from __future__ import annotations
 from forge.runtime.reliability.failures import InfrastructureCrash
 
 REASON_SANDBOX_FAILED = "sandbox_failed"
+REASON_ISOLATION_UNSUPPORTED = "isolation_unsupported"
 
 
 class SandboxFailure(InfrastructureCrash):
+    code = REASON_SANDBOX_FAILED
+
     def __init__(self, detail: str) -> None:
-        super().__init__(REASON_SANDBOX_FAILED, detail)
+        super().__init__(self.code, detail)
 
 
 class TransientSandboxError(SandboxFailure):
@@ -21,6 +24,8 @@ class SandboxUnavailable(SandboxFailure):
 
 class IsolationUnsupported(SandboxFailure):
     """The provider cannot enforce the policy. Nothing runs under a weaker one."""
+
+    code = REASON_ISOLATION_UNSUPPORTED
 
 
 class WorkspaceUnreadable(SandboxFailure):
