@@ -536,6 +536,18 @@ Turn permissively licensed GitHub repos into coding environments. You describe w
 
 `GET /api/repos` lists every repo environment with its status (`queued`, `snapshotting`, `building`, `ready`, `rejected`, `dropped`, or `failed`) and reason.
 
+### Verified Software Repair
+
+An agent repairs a seeded fault in a small repository, and an independent verifier decides whether it worked. The verifier starts its own sandbox from the approved baseline, applies only the submitted file changes, and compares outputs with answers the candidate never receives. An outage leaves an attempt without a verdict, so it never becomes a negative example.
+
+The dataset keeps direct fixes, recoveries after a failed attempt, and verified failures apart. Sandboxes run on Docker or Daytona. The Daytona adapter has not run against a live account yet.
+
+```bash
+FORGE_REPAIR_SANDBOX=docker python -m examples.repair_pilot --out pilot_out
+```
+
+[forge/repair/README.md](forge/repair/README.md) covers the design, the owner of each rule, how to add a task, and what the verifier does not protect against.
+
 ### Dataset Export
 
 Seven export formats from the per-environment **Export Dataset** page:
@@ -634,7 +646,7 @@ Browser / API Client
         │     ├── Observability: DevLogger (contextual binding, timers, redaction)
         │     └── Resilience:    CentralizedErrorHandler (system-wide error catalog)
         │
-        ├── SQLite (forge.db)    environments, runs, episodes, audit log
+        ├── SQLite (forge.db)    environments, runs, episodes, repair attempts and reports, audit log
         │
         ├── Distributed Parallel Runner (Multi-Worker Pool)
         │     ├── DurableTaskQueue: burst queue, 10m TTL, 3-retry Dead-Letter Queue (DLQ)
@@ -652,6 +664,10 @@ Browser / API Client
               │     ├── Browser:   chromium MicroVM / container
               │     ├── Premade:   pre-built apps (Gmail, Slack)
               │     └── Custom:    User Researcher → Planner → Specialist DAG → Reviewer
+              │
+              ├── Software Repair (disposable workspaces on Docker or Daytona):
+              │     ├── Sandbox A: agent attempts → change set and checkpoint
+              │     └── Sandbox B: clean baseline + change set → external checks → report
               │
               ▼
   Reverse Proxy → Sandbox Hub (App / Terminal / Observability)
@@ -752,6 +768,8 @@ forge/
   grading_provenance.py  # Model families, for keeping generator and grader models independent
   logging_utils.py     # Credential-safe redaction for logs
   safety/              # Dataset safety gate: source policy, PII/secret scrubbing, threat, adult, and copyright checks, LLM judge
+  repair/              # Verified software repair: tasks, attempts, verifier, admission (see its README)
+  sandbox/             # Disposable workspaces: one lifecycle, Docker and Daytona providers
   repogen/             # GitHub repo environments: MCP discovery, safe snapshots, toolchains, builds, task notes
   paths.py             # Confined-path helpers for generated-env file access
 
@@ -895,6 +913,14 @@ imports, animated premade UIs, and tests that assert only the happy path.
 | `FORGE_REPO_MAX_TARBALL_MB` | `200` | Largest repo download accepted. Extraction is capped at 5 times this |
 | `FORGE_REPO_MIN_STABLE_TESTS` | `10` | Fewest tests that must pass both baseline runs for a repo to be kept |
 
+### Software Repair
+
+| Variable | Default | Description |
+|---|---|---|
+| `FORGE_REPAIR_SANDBOX` | - | Where repair sandboxes run: `docker` or `daytona`. Unset turns repair verification off |
+| `DAYTONA_API_KEY` | - | Required when `FORGE_REPAIR_SANDBOX=daytona` |
+| `FORGE_REPAIR_TASKS_DIR` | `examples/repair_tasks` | Folder of repair tasks. The Docker image ships none |
+
 ### Container Images & Resource Limits
 
 | Variable | Default | Description |
@@ -924,7 +950,7 @@ imports, animated premade UIs, and tests that assert only the happy path.
 
 ### Credentials
 
-[forge/credentials.py](forge/credentials.py) declares every credential Forge reads: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `GITHUB_TOKEN`, and `FORGE_SCRUB_KEY`. No other module reads them. `.env.example` sets each one to `mock_key`, which counts as unset. A feature that needs a missing credential refuses to run and names the variable. SDK clients get their key passed in, so none of them picks up a placeholder on its own.
+[forge/credentials.py](forge/credentials.py) declares every credential Forge reads: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `GITHUB_TOKEN`, `FORGE_SCRUB_KEY`, and `DAYTONA_API_KEY`. No other module reads them. `.env.example` sets each one to `mock_key`, which counts as unset. A feature that needs a missing credential refuses to run and names the variable. SDK clients get their key passed in, so none of them picks up a placeholder on its own.
 
 ### LLM Provider
 
@@ -962,6 +988,7 @@ forge run --env <env_name> --task <verifier_id> \
 forge export --env <env_name> --seed 42 --out exports     # Run + write the trajectory as JSONL
 forge replay <episode_id> [--json]   # Replay a recorded episode (ep_* gym or cep_* container)
 forge diagnose <env_name> [--json]   # Analyse episode quality across all runs
+forge repair --help                  # Approve, attempt, verify, and export software repairs
 ```
 
 `forge run` and `forge export` drive the environment with a seeded random policy

@@ -180,3 +180,10 @@ class VerificationReport(_Frozen):
     reward: RewardBreakdown | None
     sandbox: SandboxFacts | None
     use: ResourceUse
+
+    @model_validator(mode="after")
+    def _agrees_with_itself(self) -> "VerificationReport":
+        correctness = {"accepted": "correct", "verified_failure": "incorrect"}.get(self.decision, "unknown")
+        if self.correctness != correctness or (self.reward is None) != (correctness == "unknown"):
+            raise ValueError(f"a report that is {self.decision} cannot say {self.correctness} with reward {self.reward}")
+        return self

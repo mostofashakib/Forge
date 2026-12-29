@@ -6,6 +6,7 @@ last, so a folder without a manifest is an export that did not finish.
 from __future__ import annotations
 
 import json
+import math
 from collections import Counter
 from collections.abc import Sequence
 from pathlib import Path
@@ -72,7 +73,7 @@ def _screened(files: dict[str, list[dict]], gate: DatasetGate) -> dict[str, list
 
 
 def _attempt_counts(admissions: Sequence[Admission]) -> dict:
-    labels = Counter(admission.label for admission in admissions)
+    labels = Counter[str](admission.label for admission in admissions)
     reasons = Counter(admission.reason for admission in admissions if admission.reason)
     return {
         "total": len(admissions),
@@ -86,8 +87,9 @@ def _use(db: Session, admissions: Sequence[Admission]) -> dict:
     uses: list[ResourceUse] = [a.judged.attempt.use for a in admissions if a.judged.attempt.use]
     uses += [report.use for report in repair_registry.all_reports(db)]
     accepted = sum(admission.label in ("direct", "recovery") for admission in admissions)
-    unknown = sum(use.cost_usd is None for use in uses)
-    cost = None if unknown else sum(use.cost_usd for use in uses)
+    known = [use.cost_usd for use in uses if use.cost_usd is not None]
+    unknown = len(uses) - len(known)
+    cost = None if unknown else math.fsum(known)
     duration = sum(use.duration_s for use in uses)
     return {
         "duration_s": duration,

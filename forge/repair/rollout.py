@@ -16,7 +16,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from forge.contracts.repair import AttemptRecord, AttemptStep, ChangeSet, Feedback, ResourceUse
-from forge.contracts.sandbox import CommandResult, SandboxCommand
+from forge.contracts.sandbox import CommandResult, SandboxCommand, SandboxFacts
 from forge.logging_utils import log_event
 from forge.repair.tasks import ApprovedTask, public_task
 from forge.repair.trees import UnsafeArchive, apply_changes, archive_tree, change_set, tree_digest, unpack_tree
@@ -65,7 +65,7 @@ def run_rollout(
         finally:
             attempts.append(attempt.record())
             record(attempts[-1])
-            _log(attempts[-1])
+            _log(attempts[-1], attempt.duration_s)
         if attempts[-1].feedback is None or attempts[-1].feedback.passed:
             break
     return attempts
@@ -78,10 +78,10 @@ class _Attempt:
         self._task = task
         self._request = request
         self._parent = parent
-        self._start = apply_changes(task.baseline, parent.changes if parent else ChangeSet())
+        self._start = apply_changes(task.baseline, parent.changes if parent and parent.changes else ChangeSet())
         self._started = time.monotonic()
         self._steps: list[AttemptStep] = []
-        self._sandbox = None
+        self._sandbox: SandboxFacts | None = None
         self._changes: ChangeSet | None = None
         self._checkpoint: str | None = None
         self._feedback: Feedback | None = None
@@ -137,8 +137,12 @@ class _Attempt:
             error=self._error,
             sandbox=self._sandbox,
             # The agent adapters do not report tokens or price, so both are unknown.
-            use=ResourceUse(duration_s=time.monotonic() - self._started),
+            use=ResourceUse(duration_s=self.duration_s),
         )
+
+    @property
+    def duration_s(self) -> float:
+        return time.monotonic() - self._started
 
     @property
     def _sequence(self) -> int:
@@ -192,9 +196,9 @@ def _feedback_turn(feedback: Feedback) -> Turn:
     return Turn(GoldenStep(tool=SUBMIT), StepResult(ok=False, error=feedback.output))
 
 
-def _log(attempt: AttemptRecord) -> None:
+def _log(attempt: AttemptRecord, duration_s: float) -> None:
     log_event(
         logger, "repair.attempted", rollout_id=attempt.rollout_id, attempt_id=attempt.attempt_id,
         parent_attempt_id=attempt.parent_attempt_id, termination=attempt.termination, steps=len(attempt.steps),
-        reason=attempt.error, duration_s=attempt.use.duration_s, cost_usd=attempt.use.cost_usd,
+        reason=attempt.error, duration_s=duration_s, cost_usd=None,
     )

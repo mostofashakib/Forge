@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 
 import pytest
+from pydantic import ValidationError
 
 from forge.contracts.dataset_rows import FailureEpisode, RolloutRow, SftStep
 from forge.contracts.repair import Violation
@@ -132,3 +133,13 @@ def test_the_reward_is_the_reports_and_is_not_worked_out_again():
     odd = scored.model_copy(update={"reward": scored.reward.model_copy(update={"total_reward": 0.25})})
     [row] = dataset_rows(admit([Judged(OF, odd)], TRAIN))["grpo_rollouts.parquet"]
     assert row["total_reward"] == 0.25
+
+
+@pytest.mark.parametrize("fields", [
+    {"reward": None},
+    {"decision": "quarantined", "correctness": "unknown"},
+    {"decision": "accepted", "correctness": "incorrect"},
+])
+def test_a_report_that_contradicts_itself_cannot_exist(fields):
+    with pytest.raises(ValidationError):
+        report(OF, **fields)

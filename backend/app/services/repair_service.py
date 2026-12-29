@@ -76,7 +76,8 @@ def submit(db: Session, catalog: TaskCatalog, submission: ExternalSubmission) ->
         prompt=public_task(task).objective,
         termination="external",
     )
-    return repair_registry.add_attempt(db, record).attempt_id
+    repair_registry.add_attempt(db, record)
+    return record.attempt_id
 
 
 class RepairService:

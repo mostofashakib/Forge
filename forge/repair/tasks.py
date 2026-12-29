@@ -176,13 +176,14 @@ class TaskCatalog:
 
     def resolve(self, revision_id: str) -> ApprovedTask:
         match = _REVISION.match(revision_id)
-        path = self._root / match[1] / APPROVAL_FILE if match else None
-        if path is None or not path.is_file():
+        name = match[1] if match else ""
+        path = self._root / name / APPROVAL_FILE
+        if not name or not path.is_file():
             raise UnknownRevision(f"no approved repair task has the revision {revision_id!r}")
         approval = _approval(path)
         if approval.revision_id != revision_id:
-            raise UnknownRevision(f"{match[1]} is approved as {approval.revision_id}, not {revision_id}")
-        task = self.draft(match[1])
+            raise UnknownRevision(f"{name} is approved as {approval.revision_id}, not {revision_id}")
+        task = self.draft(name)
         if (task.revision_digest, VERIFIER_VERSION) != (approval.revision_digest, approval.verifier_version):
             raise ApprovalMismatch(f"{revision_id} changed after it was approved. Approve it again before using it.")
         return ApprovedTask(**vars(task), approval=approval)

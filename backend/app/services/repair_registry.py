@@ -16,7 +16,7 @@ class ConflictingRecord(RuntimeError):
     """An id is already taken by different content."""
 
 
-def add_attempt(db: Session, record: AttemptRecord) -> AttemptRecord:
+def add_attempt(db: Session, record: AttemptRecord) -> None:
     """Store the attempt. Storing the same one again changes nothing."""
     db.add(RepairAttempt(
         id=record.attempt_id, rollout_id=record.rollout_id, sequence=record.sequence,
@@ -28,7 +28,6 @@ def add_attempt(db: Session, record: AttemptRecord) -> AttemptRecord:
         db.rollback()
         if get_attempt(db, record.attempt_id) != record:
             raise ConflictingRecord(f"attempt {record.attempt_id} already exists with other content") from None
-    return record
 
 
 def get_attempt(db: Session, attempt_id: str) -> AttemptRecord | None:
@@ -82,7 +81,8 @@ def all_reports(db: Session) -> list[VerificationReport]:
 def _authoritative(found: list[VerificationReport]) -> VerificationReport | None:
     """The newest report that reached a verdict. A later outage does not undo one."""
     settled = [report for report in found if report.decision != "quarantined"]
-    return (settled or found or [None])[-1]
+    ranked = settled or found
+    return ranked[-1] if ranked else None
 
 
 def _reports_by_attempt(db: Session) -> dict[str, list[VerificationReport]]:

@@ -26,6 +26,7 @@ from forge.contracts.dataset_rows import (
     steps_text,
 )
 from forge.contracts.repair import AttemptRecord, VerificationReport
+from forge.contracts.types import RewardBreakdown
 from forge.repair.decision import SCORING_VERSION, VERIFIER_VERSION
 from forge.repair.trees import changes_digest
 
@@ -45,6 +46,13 @@ class Judged:
 
     attempt: AttemptRecord
     report: VerificationReport | None
+
+    @property
+    def verdict(self) -> tuple[VerificationReport, RewardBreakdown]:
+        """The report and its reward, for an attempt that was admitted. No row is made from any other."""
+        if self.report is None or self.report.reward is None:
+            raise ValueError(f"attempt {self.attempt.attempt_id} has no verdict")
+        return self.report, self.report.reward
 
 
 @dataclass(frozen=True)
@@ -137,7 +145,8 @@ def _admission(item: Judged, curation: Curation, labels: Mapping[str, Label]) ->
     reason = _exclusion(item, curation) or _lineage_problem(item.attempt, labels)
     if reason:
         return Admission(item, "excluded", reason)
-    if item.report.decision == "verified_failure":
+    report, _ = item.verdict
+    if report.decision == "verified_failure":
         return Admission(item, "negative")
     return Admission(item, "recovery" if item.attempt.parent_attempt_id else "direct")
 
@@ -183,53 +192,54 @@ def _lineage_problem(attempt: AttemptRecord, labels: Mapping[str, Label]) -> str
 
 
 def _rollout(item: Judged) -> dict:
-    attempt, report = item.attempt, item.report
+    attempt, (report, reward) = item.attempt, item.verdict
     correct = report.correctness == "correct"
     return RolloutRow(
         episode_id=attempt.attempt_id, env_name=ENV_NAME, task_name=attempt.revision_id, prompt=attempt.prompt,
-        completion=_actions(attempt), seed=attempt.seed, total_reward=report.reward.total_reward, passed=correct,
+        completion=_actions(attempt), seed=attempt.seed, total_reward=reward.total_reward, passed=correct,
         outcome="success" if correct else "failure", steps=len(attempt.steps), error=attempt.error or None,
         behavior_model=attempt.behavior_model, termination_reason=attempt.termination,
         verification_results=[check.model_dump(include={"check_id", "kind", "status"}) for check in report.checks],
-        reward_breakdown=report.reward.model_dump(), agent_id=attempt.behavior_model, total_steps=len(attempt.steps),
+        reward_breakdown=reward.model_dump(), agent_id=attempt.behavior_model, total_steps=len(attempt.steps),
     ).model_dump()
 
 
 def _demonstrations(item: Judged) -> list[dict]:
+    _, reward = item.verdict
     lines = [step_line(step.model_dump()) for step in item.attempt.steps]
     return [
         SftStep(
-            messages=messages, episode_id=item.attempt.attempt_id, step_index=index,
-            total_reward=item.report.reward.total_reward,
+            messages=[ChatMessage.model_validate(message) for message in messages],
+            episode_id=item.attempt.attempt_id, step_index=index, total_reward=reward.total_reward,
         ).model_dump()
         for index, messages in enumerate(step_exchanges(item.attempt.prompt, lines))
     ]
 
 
 def _recovery(item: Judged, attempts: Mapping[str, Judged]) -> dict:
+    _, reward = item.verdict
     chain = [item.attempt]
     while chain[0].parent_attempt_id:
         chain.insert(0, attempts[chain[0].parent_attempt_id].attempt)
     messages = [ChatMessage(role="user", content=chain[0].prompt)]
-    for attempt in chain:
-        if attempt is not chain[0]:
-            previous = attempts[attempt.parent_attempt_id].attempt
-            messages.append(ChatMessage(role="user", content=previous.feedback.output))
+    for attempt in chain[:-1]:
         messages.append(ChatMessage(role="assistant", content=_actions(attempt)))
+        messages.append(ChatMessage(role="user", content=attempt.feedback.output if attempt.feedback else ""))
+    messages.append(ChatMessage(role="assistant", content=_actions(chain[-1])))
     return RecoverySequence(
         episode_id=item.attempt.attempt_id, env_name=ENV_NAME, task_name=item.attempt.revision_id,
         behavior_model=item.attempt.behavior_model, attempt_ids=[attempt.attempt_id for attempt in chain],
-        attempt_labels=[*["verified_failure"] * (len(chain) - 1), "recovered"],
-        checkpoints=[attempt.checkpoint_digest for attempt in chain], messages=messages,
-        total_reward=item.report.reward.total_reward,
+        attempt_labels=["recovered" if attempt is item.attempt else "verified_failure" for attempt in chain],
+        checkpoints=[attempt.checkpoint_digest for attempt in chain if attempt.checkpoint_digest], messages=messages,
+        total_reward=reward.total_reward,
     ).model_dump()
 
 
 def _failure(item: Judged) -> dict:
-    attempt, report = item.attempt, item.report
+    attempt, (report, reward) = item.attempt, item.verdict
     return RepairFailure(
         episode_id=attempt.attempt_id, env_name=ENV_NAME, task_name=attempt.revision_id,
-        total_reward=report.reward.total_reward, total_steps=len(attempt.steps),
+        total_reward=reward.total_reward, total_steps=len(attempt.steps),
         steps=[
             {"step_index": index, "command": step_line(step.model_dump()), "action": {"tool": step.tool, "args": step.args},
              "ok": step.ok, "output": step.output, "error": step.error}

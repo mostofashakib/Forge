@@ -132,7 +132,8 @@ def _run_plan(box: OpenSandbox, task: RepairTask, changes: ChangeSet, found: _Ga
         observations = _observe(box, spec, task.plan.step_timeout_s)
         record = evaluate_check(spec, observations)
         found.checks.append(record)
-        found.evidence[record.evidence_digest] = [vars(observation) for observation in observations]
+        if record.evidence_digest:
+            found.evidence[record.evidence_digest] = [vars(observation) for observation in observations]
 
 
 def _place(box: OpenSandbox, tree: Tree) -> str:

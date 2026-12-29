@@ -10,6 +10,7 @@ import secrets
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from typing import Any
 
 from daytona import Daytona, DaytonaConfig
 from daytona.v2 import errors
@@ -60,7 +61,7 @@ class DaytonaProvider:
     def __init__(self, client, *, sleep: Callable[[float], None] = time.sleep) -> None:
         self._client = client
         self._sleep = sleep
-        self._open: dict[str, tuple[object, SandboxPolicy]] = {}
+        self._open: dict[str, tuple[Any, SandboxPolicy]] = {}
 
     def unsupported(self, policy: SandboxPolicy) -> list[str]:
         # What an account can enforce is only known once a sandbox exists, so `create` checks it.
