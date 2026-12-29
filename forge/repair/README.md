@@ -274,10 +274,18 @@ One more rollout on each of the six, with the hour-long lease, 2026-12-29:
 
 - The first attempt at `cache_replace` used all 20 steps and edited nothing. The second is a restart, so the export leaves it out of the recoveries.
 - No patch passed the public test and then failed verification. Nobody audited the verdicts.
-- `query_flatten` has no verdict from any of its three rollouts. An hour is too short for this model on this machine, so its lease is now three hours.
+- `query_flatten` had no verdict from any of its first three rollouts. An hour is too short for this model on this machine, so its lease is now three hours.
 - One rollout per task is too few to rank the tasks by difficulty.
 
 The model tried to download the published library with `pip download` in 6 of these 18 rollouts. Every try failed, because the sandbox has no network. The export now keeps accepted attempts like these out. In the 2026-12-29 run that removes `sorted_set_update` and `cache_replace`, which leaves two direct fixes and one negative to train on.
+
+One rollout of `query_flatten` with the three hour lease, 2026-12-29:
+
+- Accepted on the second attempt. The first used all 20 steps, edited nothing, and tried `pip download`. So this is a restart and not a repaired mistake.
+- The second attempt also used all 20 steps and never submitted. Forge collected its workspace when the steps ran out, and the patch passed all nine checks.
+- The attempts took 1,451 and 6,376 seconds, and 1,013,566 tokens together.
+
+Every library task now has at least one accepted rollout from this model.
 
 ## A larger experiment, proposed and not run
 
