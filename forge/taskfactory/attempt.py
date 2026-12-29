@@ -10,14 +10,14 @@ from __future__ import annotations
 
 import json
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
 from forge.runtime.errors import AgentError
 from forge.taskfactory.policy import Policy, PolicyError, Submit, Turn
-from forge.taskfactory.runner import SeedError, TaskRunner
-from forge.taskfactory.schemas import SyntheticTask
+from forge.taskfactory.runner import SeedError, StepResult, TaskRunner
+from forge.taskfactory.schemas import GoldenStep, SyntheticTask
 from forge.taskfactory.state_checks import CheckOutcome
 
 Termination = Literal["submitted", "budget", "policy_error", "seed_error"]
@@ -39,26 +39,37 @@ class Attempt:
         return graded and bool(self.checks) and all(outcome.passed for outcome in self.checks)
 
 
+@dataclass(frozen=True)
+class TurnsTaken:
+    turns: tuple[Turn, ...]
+    termination: Termination
+    error: str = ""
+
+
 def run_attempt(runner: TaskRunner, task: SyntheticTask, policy: Policy) -> Attempt:
     try:
         with runner.session(task) as session:
-            turns: list[Turn] = []
-            termination: Termination = "budget"
-            error = ""
-            while len(turns) < task.step_budget:
-                try:
-                    choice = policy.next_step(turns)
-                except _MODEL_FAULTS as exc:
-                    termination, error = "policy_error", f"{type(exc).__name__}: {exc}"
-                    break
-                if isinstance(choice, Submit):
-                    termination = "submitted"
-                    break
-                turns.append(Turn(choice, session.step(choice)))
+            taken = take_turns(session.step, policy, task.step_budget)
             checks = session.evaluate(task.checks)
     except SeedError as exc:
         return Attempt(turns=(), checks=(), termination="seed_error", error=str(exc))
-    return Attempt(turns=tuple(turns), checks=tuple(checks), termination=termination, error=error)
+    return Attempt(turns=taken.turns, checks=tuple(checks), termination=taken.termination, error=taken.error)
+
+
+def take_turns(
+    step: Callable[[GoldenStep], StepResult], policy: Policy, budget: int, history: Sequence[Turn] = ()
+) -> TurnsTaken:
+    """Let the policy act up to `budget` times. It also sees `history`, which costs no budget."""
+    turns: list[Turn] = []
+    while len(turns) < budget:
+        try:
+            choice = policy.next_step([*history, *turns])
+        except _MODEL_FAULTS as exc:
+            return TurnsTaken(tuple(turns), "policy_error", f"{type(exc).__name__}: {exc}")
+        if isinstance(choice, Submit):
+            return TurnsTaken(tuple(turns), "submitted")
+        turns.append(Turn(choice, step(choice)))
+    return TurnsTaken(tuple(turns), "budget")
 
 
 def attempt_labels(attempt: Attempt, task: SyntheticTask) -> dict:

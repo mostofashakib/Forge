@@ -1,0 +1,115 @@
+{
+  "revision_id": "batch_replay@dab5882501b1",
+  "revision_digest": "dab5882501b129a2bcc70fa8157fedb93c24198683810c797bc880af7d637efb",
+  "baseline_digest": "7c0ebe01becbff9763eca56cedbf35c9a154ca5f52f3032fff367b81f06dc2dc",
+  "plan_digest": "af21e39c35124db202ab36b1c9cf77057006ed0d2f7d9a5c5993486c83032d32",
+  "verifier_version": "repair-verifier/1",
+  "sandbox": {
+    "provider": "docker",
+    "sandbox_id": "141c979131adc14d3ca9d9e4aa3b51b969972fbd9d8ba1c542157605aafd7840",
+    "image": "python:3.12-slim@sha256:f77ac9e44ae96ef2c90b8053ea08c31f8be030f824196b0ae4db6d462c84e51f",
+    "image_id": "sha256:f77ac9e44ae96ef2c90b8053ea08c31f8be030f824196b0ae4db6d462c84e51f",
+    "simulated": false,
+    "enforced": {
+      "network": "none",
+      "cpus": 1.0,
+      "memory_mb": 1024,
+      "pids": 64,
+      "disk": "tmpfs, counted against memory",
+      "read_only_root": true,
+      "capabilities": "none",
+      "command_user": "1000",
+      "workspace_writable": false
+    }
+  },
+  "qualification": [
+    {
+      "solution": "(unchanged)",
+      "expected": "fail",
+      "decision": "verified_failure",
+      "failed_checks": [
+        "t1",
+        "t2",
+        "t3",
+        "t4"
+      ],
+      "reasons": [
+        "failed_check:t1",
+        "failed_check:t2",
+        "failed_check:t3",
+        "failed_check:t4"
+      ],
+      "stable": true
+    },
+    {
+      "solution": "reference",
+      "expected": "pass",
+      "decision": "accepted",
+      "failed_checks": [],
+      "reasons": [],
+      "stable": true
+    },
+    {
+      "solution": "alternative",
+      "expected": "pass",
+      "decision": "accepted",
+      "failed_checks": [],
+      "reasons": [],
+      "stable": true
+    },
+    {
+      "solution": "skip_seen_batch",
+      "expected": "fail",
+      "decision": "verified_failure",
+      "failed_checks": [
+        "t2"
+      ],
+      "reasons": [
+        "failed_check:t2"
+      ],
+      "stable": true
+    },
+    {
+      "solution": "dedupe_by_record_id",
+      "expected": "fail",
+      "decision": "verified_failure",
+      "failed_checks": [
+        "r1"
+      ],
+      "reasons": [
+        "failed_check:r1"
+      ],
+      "stable": true
+    },
+    {
+      "solution": "last_write_wins",
+      "expected": "fail",
+      "decision": "verified_failure",
+      "failed_checks": [
+        "t3"
+      ],
+      "reasons": [
+        "failed_check:t3"
+      ],
+      "stable": true
+    },
+    {
+      "solution": "dedupe_within_batch",
+      "expected": "fail",
+      "decision": "verified_failure",
+      "failed_checks": [
+        "t1",
+        "t2",
+        "t3",
+        "t4"
+      ],
+      "reasons": [
+        "failed_check:t1",
+        "failed_check:t2",
+        "failed_check:t3",
+        "failed_check:t4"
+      ],
+      "stable": true
+    }
+  ]
+}

@@ -1,0 +1,632 @@
+{
+  "split": "train",
+  "image": "python:3.12-slim@sha256:f77ac9e44ae96ef2c90b8053ea08c31f8be030f824196b0ae4db6d462c84e51f",
+  "resources": {
+    "cpus": 1.0,
+    "memory_mb": 1024,
+    "disk_mb": 3072,
+    "pids": 64,
+    "lifetime_s": 600,
+    "output_bytes": 65536
+  },
+  "limits": {
+    "max_files": 20,
+    "max_file_bytes": 65536,
+    "max_total_bytes": 262144
+  },
+  "step_timeout_s": 10,
+  "env": {
+    "PYTHONPATH": "/workspace/src"
+  },
+  "solutions": {
+    "reference": "pass",
+    "alternative": "pass",
+    "skip_seen_batch": "fail",
+    "dedupe_by_record_id": "fail",
+    "last_write_wins": "fail",
+    "dedupe_within_batch": "fail"
+  },
+  "checks": [
+    {
+      "id": "t1",
+      "kind": "target",
+      "description": "PRIVATE-PLAN-MARKER-7f3a an identical resend adds nothing",
+      "files": {
+        "b1.json": {
+          "batch_id": "b1",
+          "records": [
+            {
+              "id": "r1",
+              "amount": 41
+            },
+            {
+              "id": "r2",
+              "amount": 17
+            }
+          ]
+        }
+      },
+      "steps": [
+        {
+          "argv": [
+            "python",
+            "-m",
+            "batchledger",
+            "apply",
+            "ledger.json",
+            "b1.json"
+          ]
+        },
+        {
+          "argv": [
+            "python",
+            "-m",
+            "batchledger",
+            "apply",
+            "ledger.json",
+            "b1.json"
+          ],
+          "stdout_json": {
+            "accepted": 0,
+            "skipped": 2
+          }
+        },
+        {
+          "argv": [
+            "python",
+            "-m",
+            "batchledger",
+            "show",
+            "ledger.json"
+          ],
+          "stdout_json": {
+            "records": [
+              {
+                "batch_id": "b1",
+                "id": "r1",
+                "amount": 41
+              },
+              {
+                "batch_id": "b1",
+                "id": "r2",
+                "amount": 17
+              }
+            ],
+            "total": 58
+          }
+        }
+      ],
+      "invariants": [
+        {
+          "kind": "unique",
+          "path": "records",
+          "by": [
+            "batch_id",
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t2",
+      "kind": "target",
+      "description": "a resend with a late record adds only that record",
+      "files": {
+        "b1.json": {
+          "batch_id": "b1",
+          "records": [
+            {
+              "id": "r1",
+              "amount": 41
+            },
+            {
+              "id": "r2",
+              "amount": 17
+            }
+          ]
+        },
+        "late.json": {
+          "batch_id": "b1",
+          "records": [
+            {
+              "id": "r1",
+              "amount": 41
+            },
+            {
+              "id": "r3",
+              "amount": 902
+            },
+            {
+              "id": "r2",
+              "amount": 17
+            }
+          ]
+        }
+      },
+      "steps": [
+        {
+          "argv": [
+            "python",
+            "-m",
+            "batchledger",
+            "apply",
+            "ledger.json",
+            "b1.json"
+          ]
+        },
+        {
+          "argv": [
+            "python",
+            "-m",
+            "batchledger",
+            "apply",
+            "ledger.json",
+            "late.json"
+          ],
+          "stdout_json": {
+            "accepted": 1,
+            "skipped": 2
+          }
+        },
+        {
+          "argv": [
+            "python",
+            "-m",
+            "batchledger",
+            "show",
+            "ledger.json"
+          ],
+          "stdout_json": {
+            "records": [
+              {
+                "batch_id": "b1",
+                "id": "r1",
+                "amount": 41
+              },
+              {
+                "batch_id": "b1",
+                "id": "r2",
+                "amount": 17
+              },
+              {
+                "batch_id": "b1",
+                "id": "r3",
+                "amount": 902
+              }
+            ],
+            "total": 960
+          }
+        }
+      ],
+      "invariants": [
+        {
+          "kind": "unique",
+          "path": "records",
+          "by": [
+            "batch_id",
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t3",
+      "kind": "target",
+      "description": "a resend never rewrites a held record",
+      "files": {
+        "b1.json": {
+          "batch_id": "b1",
+          "records": [
+            {
+              "id": "r1",
+              "amount": 41
+            },
+            {
+              "id": "r2",
+              "amount": 17
+            }
+          ]
+        },
+        "changed.json": {
+          "batch_id": "b1",
+          "records": [
+            {
+              "id": "r1",
+              "amount": 977
+            },
+            {
+              "id": "r2",
+              "amount": 17
+            }
+          ]
+        }
+      },
+      "steps": [
+        {
+          "argv": [
+            "python",
+            "-m",
+            "batchledger",
+            "apply",
+            "ledger.json",
+            "b1.json"
+          ]
+        },
+        {
+          "argv": [
+            "python",
+            "-m",
+            "batchledger",
+            "apply",
+            "ledger.json",
+            "changed.json"
+          ]
+        },
+        {
+          "argv": [
+            "python",
+            "-m",
+            "batchledger",
+            "show",
+            "ledger.json"
+          ],
+          "stdout_json": {
+            "records": [
+              {
+                "batch_id": "b1",
+                "id": "r1",
+                "amount": 41
+              },
+              {
+                "batch_id": "b1",
+                "id": "r2",
+                "amount": 17
+              }
+            ],
+            "total": 58
+          }
+        }
+      ],
+      "invariants": [
+        {
+          "kind": "unique",
+          "path": "records",
+          "by": [
+            "batch_id",
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t4",
+      "kind": "target",
+      "description": "a resend after another batch, then a new batch",
+      "files": {
+        "b1.json": {
+          "batch_id": "b1",
+          "records": [
+            {
+              "id": "r1",
+              "amount": 41
+            },
+            {
+              "id": "r2",
+              "amount": 17
+            }
+          ]
+        },
+        "b2.json": {
+          "batch_id": "b2",
+          "records": [
+            {
+              "id": "r9",
+              "amount": 5
+            }
+          ]
+        },
+        "b3.json": {
+          "batch_id": "b3",
+          "records": [
+            {
+              "id": "r4",
+              "amount": 6
+            }
+          ]
+        }
+      },
+      "steps": [
+        {
+          "argv": [
+            "python",
+            "-m",
+            "batchledger",
+            "apply",
+            "ledger.json",
+            "b1.json"
+          ]
+        },
+        {
+          "argv": [
+            "python",
+            "-m",
+            "batchledger",
+            "apply",
+            "ledger.json",
+            "b2.json"
+          ]
+        },
+        {
+          "argv": [
+            "python",
+            "-m",
+            "batchledger",
+            "apply",
+            "ledger.json",
+            "b1.json"
+          ]
+        },
+        {
+          "argv": [
+            "python",
+            "-m",
+            "batchledger",
+            "apply",
+            "ledger.json",
+            "b3.json"
+          ],
+          "stdout_json": {
+            "accepted": 1,
+            "skipped": 0
+          }
+        },
+        {
+          "argv": [
+            "python",
+            "-m",
+            "batchledger",
+            "show",
+            "ledger.json"
+          ],
+          "stdout_json": {
+            "records": [
+              {
+                "batch_id": "b1",
+                "id": "r1",
+                "amount": 41
+              },
+              {
+                "batch_id": "b1",
+                "id": "r2",
+                "amount": 17
+              },
+              {
+                "batch_id": "b2",
+                "id": "r9",
+                "amount": 5
+              },
+              {
+                "batch_id": "b3",
+                "id": "r4",
+                "amount": 6
+              }
+            ],
+            "total": 69
+          }
+        }
+      ],
+      "invariants": [
+        {
+          "kind": "unique",
+          "path": "records",
+          "by": [
+            "batch_id",
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "r1",
+      "kind": "regression",
+      "description": "one record id in two batches is two records",
+      "files": {
+        "b1.json": {
+          "batch_id": "b1",
+          "records": [
+            {
+              "id": "r1",
+              "amount": 41
+            }
+          ]
+        },
+        "b2.json": {
+          "batch_id": "b2",
+          "records": [
+            {
+              "id": "r1",
+              "amount": 8
+            }
+          ]
+        }
+      },
+      "steps": [
+        {
+          "argv": [
+            "python",
+            "-m",
+            "batchledger",
+            "apply",
+            "ledger.json",
+            "b1.json"
+          ]
+        },
+        {
+          "argv": [
+            "python",
+            "-m",
+            "batchledger",
+            "apply",
+            "ledger.json",
+            "b2.json"
+          ]
+        },
+        {
+          "argv": [
+            "python",
+            "-m",
+            "batchledger",
+            "show",
+            "ledger.json"
+          ],
+          "stdout_json": {
+            "records": [
+              {
+                "batch_id": "b1",
+                "id": "r1",
+                "amount": 41
+              },
+              {
+                "batch_id": "b2",
+                "id": "r1",
+                "amount": 8
+              }
+            ],
+            "total": 49
+          }
+        }
+      ],
+      "invariants": [
+        {
+          "kind": "unique",
+          "path": "records",
+          "by": [
+            "batch_id",
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "r2",
+      "kind": "regression",
+      "description": "an invalid batch is refused and changes nothing",
+      "files": {
+        "b1.json": {
+          "batch_id": "b1",
+          "records": [
+            {
+              "id": "r1",
+              "amount": 41
+            },
+            {
+              "id": "r2",
+              "amount": 17
+            }
+          ]
+        },
+        "bad.json": {
+          "batch_id": "b2",
+          "records": [
+            {
+              "id": "r1",
+              "amount": 3
+            },
+            {
+              "id": "r2",
+              "amount": "x"
+            }
+          ]
+        }
+      },
+      "steps": [
+        {
+          "argv": [
+            "python",
+            "-m",
+            "batchledger",
+            "apply",
+            "ledger.json",
+            "b1.json"
+          ]
+        },
+        {
+          "argv": [
+            "python",
+            "-m",
+            "batchledger",
+            "apply",
+            "ledger.json",
+            "bad.json"
+          ],
+          "exit_code": 2
+        },
+        {
+          "argv": [
+            "python",
+            "-m",
+            "batchledger",
+            "show",
+            "ledger.json"
+          ],
+          "stdout_json": {
+            "records": [
+              {
+                "batch_id": "b1",
+                "id": "r1",
+                "amount": 41
+              },
+              {
+                "batch_id": "b1",
+                "id": "r2",
+                "amount": 17
+              }
+            ],
+            "total": 58
+          }
+        }
+      ],
+      "invariants": [
+        {
+          "kind": "unique",
+          "path": "records",
+          "by": [
+            "batch_id",
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "r3",
+      "kind": "regression",
+      "description": "an empty ledger shows an empty list",
+      "files": {},
+      "steps": [
+        {
+          "argv": [
+            "python",
+            "-m",
+            "batchledger",
+            "show",
+            "ledger.json"
+          ],
+          "stdout_json": {
+            "records": [],
+            "total": 0
+          }
+        }
+      ],
+      "invariants": [
+        {
+          "kind": "unique",
+          "path": "records",
+          "by": [
+            "batch_id",
+            "id"
+          ]
+        }
+      ]
+    }
+  ]
+}
