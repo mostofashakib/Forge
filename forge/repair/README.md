@@ -218,6 +218,17 @@ One repository task, traced from generation to export at `c22dc31`:
 | Outage or failure | `runtime/reliability/failures.py` | Exception type | High | Sandbox errors extend it | `tests/sandbox/test_lifecycle.py` |
 | Row shapes and files | `contracts/dataset_rows.py`, `export_writers/` | Stored records | High | Reused. Calibration's second copy of the writers is gone | `tests/backend/test_calibration_api.py`, `test_exports.py` |
 
+## Measured so far
+
+Ten rollouts of a local `qwen4` on the one example task, on Docker, 2026-12-29:
+
+- 9 of 10 accepted on the first attempt, 10 of 10 by the last. All 11 attempts count.
+- The one failed attempt ended when the model answered without a usable tool call. It had edited nothing, so its recovery is a restart and not a repaired mistake. The export still labels it a recovery.
+- 1,019 seconds of attempts and verification, or 102 per accepted rollout. Cost is unknown.
+- Nobody audited the verdicts, so the false-accept rate is unknown.
+
+The task is too easy for this model to say anything about training value.
+
 ## A larger experiment, proposed and not run
 
 Question: does training on targeted Forge repairs beat the same number of tokens from public or random tasks?
